@@ -4,7 +4,7 @@
 // 店長が作った最新版などを、1マスずつ入力しなくていいようにする。
 //   ・Excel やスプレッドシートの表をコピーして貼り付ける（タブ区切り）か、カンマ区切りの文字
 //   ・1行目：日付（1, 2, 3 … / 12/1 / 1(月) などでもよい）、1列目：名前
-//   ・マス：「17」「17:30」「10-15」「17〜22」「17-L」「○」（時間なし）。空欄・「休」「×」は休み
+//   ・マス：「17」「出17」「17:30」「19.5」（19:30）「10-15」「17〜22」「17-L」「○」（時間なし）。空欄・「休」「×」は休み
 // 読み取った内容を確認してから、その月の下書きを丸ごと置きかえる。
 // 名簿にない名前は「ヘルプ」として新しく登録する。
 // =========================================================
@@ -40,9 +40,27 @@ importEls.text.addEventListener("input", () => {
 });
 importEls.apply.addEventListener("click", onApplyImport);
 
-// 名前を比べるときの形（空白と「さん」をのぞく。全角・半角もそろえる）
+// 名前を比べるときの形（空白と「さん」をのぞく。全角・半角と、よくある旧字（髙→高 など）もそろえる）
+const KANJI_FOLD = { 髙: "高", 﨑: "崎", 濱: "浜", 濵: "浜", 邊: "辺", 邉: "辺", 齋: "斎", 齊: "斉", 眞: "真", 澤: "沢", 嶋: "島", 廣: "広", 櫻: "桜", 國: "国" };
 function nameKey(name) {
-  return String(name).normalize("NFKC").replace(/\s+/g, "").replace(/さん$/, "");
+  return String(name)
+    .normalize("NFKC")
+    .replace(/\s+/g, "")
+    .replace(/さん$/, "")
+    .replace(/[髙﨑濱濵邊邉齋齊眞澤嶋廣櫻國]/g, (c) => KANJI_FOLD[c]);
+}
+
+// 表の名前から、名簿の人をさがす。見つからなければ null
+//   名前が同じ人がいればその人。いなければ、名簿が名字だけ（「平野」）で表がフルネーム（「平野 太一」）のときのように、
+//   片方がもう片方の頭と同じで、当てはまる人が1人だけならその人とみなす
+function findStaff(key, staff) {
+  const same = staff.find((p) => nameKey(p.name) === key);
+  if (same) return same;
+  const hits = staff.filter((p) => {
+    const k = nameKey(p.name);
+    return k.length >= 2 && key.length >= 2 && (key.startsWith(k) || k.startsWith(key));
+  });
+  return hits.length === 1 ? hits[0] : null;
 }
 
 // 見出しのマスから日にちを読む（「1」「1日」「12/1」「12月1日」「1(月)」など）。読めなければ null
@@ -76,6 +94,8 @@ function parseCell(raw) {
     .replace(/時半/g, ":30")
     .replace(/[時分]/g, ":")
     .replace(/:(?=-|$)/g, "")
+    .replace(/^出(?=\d)/, "") // 「出17」は17時から
+    .replace(/(\d{1,2})\.(\d+)/g, (_, h, f) => `${h}:${String(Math.round(Number(`0.${f}`) * 60)).padStart(2, "0")}`) // 「19.5」は19:30
     .replace(/ラスト|ラ$/g, "L")
     .replace(/(\d)L$/i, "$1-L")
     .replace(/(\d{1,2}:\d{2}):\d{2}/g, "$1"); // Excel の「17:00:00」は秒を取る
@@ -136,7 +156,7 @@ function parseImport(text) {
     ? rows[headerIndex].map((c, i) => (i > nameCol ? dayFromHeader(c, lastDay) : null))
     : Array.from({ length: width }, (_, i) => (i >= 1 && i <= lastDay ? i : null));
 
-  const byKey = new Map(staff.map((p) => [nameKey(p.name), p]));
+  const usedBy = new Map(); // 名簿の人 → その人として読んだ表の名前（2行が同じ人にならないように）
   const skipNames = new Set(["名前", "氏名", "人数", "合計", "計", "ヘルプ", "日数", "曜日", "曜"].map(nameKey));
   const isWeekdayRow = (cells) => {
     const filled = cells
@@ -180,11 +200,18 @@ function parseImport(text) {
     });
     shiftCount += shifts.length;
 
-    const person = byKey.get(key);
+    const person = findStaff(key, staff);
     if (!person && shifts.length === 0) continue; // 名簿にない名前で、1日も入っていない行は読まない
+    if (person) {
+      if (usedBy.has(person.id)) {
+        errors.push(`「${usedBy.get(person.id)}」と「${rawName}」が、名簿の同じ人（${person.name}）になります。表の名前を名簿に合わせてください`);
+        continue;
+      }
+      usedBy.set(person.id, rawName);
+    }
     entries.push(
       person
-        ? { staff_id: person.id, name: person.name, help: Boolean(person.is_help), shifts }
+        ? { staff_id: person.id, name: person.name, from: rawName, help: Boolean(person.is_help), shifts }
         : { new_help_name: rawName, name: rawName, shifts }
     );
   }
@@ -218,7 +245,9 @@ function onReadImport() {
     html += `<ul class="import-list">${plan.entries
       .map((e) =>
         li(
-          `${e.name}${e.new_help_name ? "（名簿にないので、ヘルプとして追加）" : e.help ? "（ヘルプ）" : ""}：${e.shifts.length}日`,
+          `${e.name}${e.from && nameKey(e.from) !== nameKey(e.name) ? `（表では「${e.from}」）` : ""}${
+            e.new_help_name ? "（名簿にないので、ヘルプとして追加）" : e.help ? "（ヘルプ）" : ""
+          }：${e.shifts.length}日`,
           e.new_help_name ? "import-new" : ""
         )
       )
