@@ -33,6 +33,7 @@
 
           <div class="shift-actions">
             <button id="generate-button" type="button">希望から下書きを作成</button>
+            <button id="import-button" type="button">表を貼り付けて取りこむ</button>
             <button id="pdf-button" type="button">シフトのPDF</button>
             <button id="print-button" type="button">シフトを印刷</button>
             <button id="wish-pdf-button" type="button">希望のPDF</button>
@@ -95,6 +96,24 @@
       </div>
     </dialog>
 
+    <!-- 表を貼り付けてシフトを取りこむ画面（shift-import.js） -->
+    <dialog id="import-dialog" class="cell-dialog wish-dialog import-dialog">
+      <h2 class="dialog-focus" tabindex="-1" autofocus>表を貼り付けて取りこむ</h2>
+      <p class="hint">
+        Excel やスプレッドシートの表をコピーして、下に貼り付けてください。1行目に日付（1, 2, 3 …）、1列目に名前。
+        マスには「17」「17:30」「10-15」「17-L」のように時間を書きます（空欄・「休」「×」は休み、「○」は時間なし）。
+        名簿にない名前は、ヘルプとして追加します。
+      </p>
+      <textarea id="import-text" rows="9" placeholder="名前&#9;1&#9;2&#9;3&#10;山田&#9;17&#9;&#9;17-22"></textarea>
+      <button id="import-read" type="button" style="margin-top: 8px">読み取る</button>
+      <div id="import-preview" class="import-preview"></div>
+      <div class="dialog-buttons">
+        <button id="import-apply" type="button" class="primary" disabled>この内容で下書きを置きかえる</button>
+        <button id="import-cancel" type="button">やめる</button>
+      </div>
+      <div id="import-message" class="message error"></div>
+    </dialog>
+
     <!-- 印刷用のシフト表（画面には出さず、印刷・PDFのときだけ使う。中身は shift.js が作る） -->
     <section id="print-sheet" class="print-sheet" aria-hidden="true"></section>
 
@@ -105,5 +124,6 @@
     <script src="admin-auth.js"></script>
     <script src="sheet-pdf.js"></script>
     <script src="shift.js"></script>
+    <script src="shift-import.js"></script>
   </body>
 </html>

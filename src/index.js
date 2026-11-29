@@ -132,6 +132,9 @@ async function handleApi(request, env, url) {
     if (path === "/api/admin/rules" && method === "POST") {
       return saveRules(env, await readJson(request));
     }
+    if (path === "/api/admin/staff/help" && method === "POST") {
+      return setStaffHelp(env, await readJson(request));
+    }
     if (path === "/api/admin/staff/gender" && method === "POST") {
       return setStaffGender(env, await readJson(request));
     }
@@ -155,6 +158,9 @@ async function handleApi(request, env, url) {
       return unassignShift(env, admin, await readJson(request));
     }
     if (path === "/api/admin/line-quota" && method === "GET") return getLineQuota(env);
+    if (path === "/api/admin/schedule/import" && method === "POST") {
+      return importSchedule(env, admin, await readJson(request));
+    }
     if (path === "/api/admin/schedule/publish" && method === "POST") {
       return publishSchedule(env, await readJson(request));
     }
@@ -555,15 +561,27 @@ async function addStaff(env, body) {
   if (name.length < 1 || name.length > 30) {
     return json({ error: "名前は1〜30文字で入力してください" }, 400);
   }
-  // 新しく追加した人は、並び順の一番下にする
-  const row = await env.DB.prepare(
-    `INSERT INTO staff (name, sort_order)
-     VALUES (?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM staff))
-     RETURNING id, name`
-  )
-    .bind(name)
-    .first();
+  // 新しく追加した人は、並び順の一番下にする（is_help: ヘルプとして追加するか）
+  const row = await insertStaff(env, name, body?.is_help === true);
   return json({ staff: row });
+}
+
+function insertStaff(env, name, isHelp) {
+  return env.DB.prepare(
+    `INSERT INTO staff (name, sort_order, is_help)
+     VALUES (?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM staff), ?)
+     RETURNING id, name, is_help`
+  )
+    .bind(name, isHelp ? 1 : 0)
+    .first();
+}
+
+// ヘルプ（応援に来る人）にする・通常に戻す
+async function setStaffHelp(env, body) {
+  const id = Number(body?.id);
+  if (!Number.isInteger(id)) return json({ error: "スタッフの指定が正しくありません" }, 400);
+  await env.DB.prepare("UPDATE staff SET is_help = ? WHERE id = ?").bind(body?.is_help === true ? 1 : 0, id).run();
+  return json({ ok: true });
 }
 
 // 性別を設定する（作成担当だけ。日ごとの男女の人数を数えるため）
@@ -988,7 +1006,7 @@ async function listSubmissions(env, url) {
 
   const [staffRes, subRes, dayRes, reqRes, remindRes, rulesRes, draftRes] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT id, name, gender, level, line_name, line_user_id IS NOT NULL AS linked, consented_at,
+      `SELECT id, name, gender, level, is_help, line_name, line_user_id IS NOT NULL AS linked, consented_at,
               (SELECT MAX(expires_at) FROM invites i
                 WHERE i.kind = 'staff' AND i.staff_id = staff.id AND i.used_at IS NULL
                   AND i.expires_at > datetime('now')) AS invite_expires_at
@@ -1158,18 +1176,91 @@ async function unassignShift(env, admin, body) {
   return json({ ok: true });
 }
 
+// 管理者用：表を貼り付けて、その月の下書きを丸ごと置きかえる（店長が作った最新版を取りこむときなど）
+//   entries: [{ staff_id } または { new_help_name }, shifts: [{ date, start_time, end_time }] ]
+//   new_help_name … 名簿にない名前。ヘルプとして新しく登録してから入れる
+async function importSchedule(env, admin, body) {
+  const period = body?.period;
+  if (!isPeriod(period)) return json({ error: "月の指定が正しくありません" }, 400);
+  const entries = body?.entries;
+  if (!Array.isArray(entries) || entries.length === 0) return json({ error: "取りこむシフトがありません" }, 400);
+  if (entries.length > 100) return json({ error: "人数が多すぎます（100人まで）" }, 400);
+
+  const closed = new Set(closedDatesOf(period, await readRules(env)));
+  const { results: active } = await env.DB.prepare("SELECT id FROM staff WHERE active = 1").all();
+  const activeIds = new Set(active.map((r) => r.id));
+  const seenIds = new Set();
+  const seenNames = new Set();
+  for (const e of entries) {
+    if (!e || typeof e !== "object") return json({ error: "シフトの形が正しくありません" }, 400);
+    if (e.staff_id != null) {
+      if (!Number.isInteger(e.staff_id) || !activeIds.has(e.staff_id)) return json({ error: "名簿にない人が含まれています" }, 400);
+      if (seenIds.has(e.staff_id)) return json({ error: "同じ人が2回出てきます" }, 400);
+      seenIds.add(e.staff_id);
+    } else {
+      const name = typeof e.new_help_name === "string" ? e.new_help_name.trim() : "";
+      if (name.length < 1 || name.length > 30) return json({ error: "名前は1〜30文字にしてください" }, 400);
+      if (seenNames.has(name)) return json({ error: `「${name}」が2回出てきます` }, 400);
+      seenNames.add(name);
+    }
+    if (!Array.isArray(e.shifts) || e.shifts.length > 31) return json({ error: "シフトの形が正しくありません" }, 400);
+    const days = new Set();
+    for (const sh of e.shifts) {
+      if (!isDate(sh?.date) || !sh.date.startsWith(period + "-")) return json({ error: "選んだ月以外の日付が含まれています" }, 400);
+      if (days.has(sh.date)) return json({ error: "同じ人の同じ日が2回あります" }, 400);
+      days.add(sh.date);
+      if (closed.has(sh.date)) return json({ error: `${Number(sh.date.slice(8))}日は定休日です` }, 400);
+      if ((sh.start_time && !isTime(sh.start_time)) || (sh.end_time && !isTime(sh.end_time)) || (sh.end_time && !sh.start_time)) {
+        return json({ error: "時刻の形式が正しくありません" }, 400);
+      }
+    }
+  }
+
+  // 名簿にない名前は、ヘルプとして登録する（同じ名前の人がもういれば、その人を使う）
+  const rows = [];
+  let added = 0;
+  for (const e of entries) {
+    let staffId = e.staff_id;
+    if (staffId == null) {
+      const name = e.new_help_name.trim();
+      const existing = await env.DB.prepare("SELECT id FROM staff WHERE active = 1 AND name = ?").bind(name).first();
+      if (existing) {
+        staffId = existing.id;
+      } else {
+        staffId = (await insertStaff(env, name, true)).id;
+        added++;
+      }
+    }
+    for (const sh of e.shifts) {
+      rows.push({ s: staffId, d: sh.date, a: sh.start_time || null, b: sh.end_time || null });
+    }
+  }
+
+  // その月の下書きを消して、取りこんだ内容に入れかえる（1つのまとまりで行うので、途中で止まらない）
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM assignments WHERE period = ?").bind(period),
+    env.DB.prepare(
+      `INSERT INTO assignments (period, staff_id, date, start_time, end_time)
+       SELECT ?, json_extract(value, '$.s'), json_extract(value, '$.d'), json_extract(value, '$.a'), json_extract(value, '$.b')
+         FROM json_each(?)`
+    ).bind(period, JSON.stringify(rows)),
+    touchSchedule(env, period, admin),
+  ]);
+  return json({ ok: true, shifts: rows.length, people: entries.length, added_help: added });
+}
+
 // 管理者用：今の下書きを公開する（この時点の内容をコピーして保存。notify なら LINE で知らせる）
 async function publishSchedule(env, body) {
   const period = body?.period;
   if (!isPeriod(period)) return json({ error: "月の指定が正しくありません" }, 400);
 
   const [staffRes, aRes, sRes] = await env.DB.batch([
-    // 名前と並び順だけを残す（性別やレベルはスタッフに見せないので入れない）
+    // 名前・並び順・ヘルプかどうかだけを残す（性別やレベルはスタッフに見せないので入れない）
     env.DB.prepare(
-      `SELECT DISTINCT st.id, st.name, st.sort_order
+      `SELECT DISTINCT st.id, st.name, st.sort_order, st.is_help
          FROM staff st
         WHERE st.active = 1 OR st.id IN (SELECT staff_id FROM assignments WHERE period = ?)
-        ORDER BY st.sort_order, st.id`
+        ORDER BY st.is_help, st.sort_order, st.id`
     ).bind(period),
     env.DB.prepare(
       "SELECT staff_id, date, start_time, end_time FROM assignments WHERE period = ? ORDER BY date"
@@ -1180,7 +1271,7 @@ async function publishSchedule(env, body) {
 
   const isUpdate = Boolean(sRes.results[0]?.published_at);
   const data = {
-    staff: staffRes.results.map((s) => ({ id: s.id, name: s.name })),
+    staff: staffRes.results.map((s) => ({ id: s.id, name: s.name, help: s.is_help ? 1 : 0 })),
     assignments: aRes.results,
   };
   // 公開した時点の「変更の番号」も覚えておく（このあと下書きを直すと番号がずれて「公開後に変更あり」になる）
@@ -1385,7 +1476,7 @@ async function sendManualReminder(env, body) {
   const { results } = await env.DB.prepare(
     `SELECT line_user_id FROM staff
       WHERE id IN (${placeholders})
-        AND active = 1 AND line_user_id IS NOT NULL
+        AND active = 1 AND is_help = 0 AND line_user_id IS NOT NULL
         AND id NOT IN (SELECT staff_id FROM submissions WHERE period = ? AND submitted_at IS NOT NULL)`
   )
     .bind(...staffIds, period)
@@ -1407,7 +1498,7 @@ async function sendManualReminder(env, body) {
 async function remindUnsubmitted(env, period, daysLeft) {
   const { results } = await env.DB.prepare(
     `SELECT line_user_id FROM staff
-      WHERE active = 1 AND line_user_id IS NOT NULL
+      WHERE active = 1 AND is_help = 0 AND line_user_id IS NOT NULL
         AND id NOT IN (SELECT staff_id FROM submissions WHERE period = ? AND submitted_at IS NOT NULL)`
   )
     .bind(period)

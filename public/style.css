@@ -279,6 +279,11 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+/* 「まだ公開されていません」などの1行だけのお知らせは、列に分けずに横いっぱいに書く */
+.summary-days li.empty {
+  display: block;
+}
+
 /* ---------- 変更の申請 ---------- */
 #my-requests {
   margin-top: 14px;
@@ -1598,4 +1603,80 @@ table.grid .pinned-last {
   body.printing-sheet .print-sheet {
     display: block;
   }
+}
+
+/* ---------- ヘルプ（応援に来る人） ---------- */
+:root {
+  --help-bg: #ece8f7;
+  --help-text: #4b3f8a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --help-bg: #2f2a45;
+    --help-text: #c9bff5;
+  }
+}
+
+/* 名簿の名前の横の「ヘルプ」 */
+.help-badge {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--help-bg);
+  color: var(--help-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* シフト表の「ヘルプ」の区切りの行 */
+table.grid tr.help-sep td {
+  height: auto;
+  padding: 3px 6px;
+  background: var(--help-bg);
+  color: var(--help-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* 印刷・PDFの「ヘルプ」の区切りの行 */
+.print-sheet tr.p-help-sep td {
+  height: 4.5mm;
+  background: #e8e4f6;
+  color: #3f3577;
+  font-size: 7pt;
+  font-weight: 700;
+}
+
+/* ---------- 表を貼り付けて取りこむ画面 ---------- */
+.import-dialog textarea {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  white-space: pre;
+}
+
+.import-preview {
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+
+.import-list {
+  margin: 6px 0;
+  padding-left: 1.2em;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.import-list li.import-error {
+  color: var(--danger, #c0392b);
+}
+
+.import-list li.import-new {
+  color: var(--help-text);
+  font-weight: 700;
+}
+
+.import-dialog {
+  width: min(640px, calc(100vw - 24px));
 }

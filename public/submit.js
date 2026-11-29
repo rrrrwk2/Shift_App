@@ -296,7 +296,7 @@ function renderShift(data) {
   for (const el of els.shiftMonths) el.textContent = `（${Number(period.slice(5))}月）`;
   if (!data.published) {
     els.shiftUpdated.textContent = "";
-    els.myShiftList.innerHTML = `<li>${formatPeriod(period)}のシフトはまだ公開されていません。</li>`;
+    els.myShiftList.innerHTML = `<li class="empty">${formatPeriod(period)}のシフトはまだ公開されていません。</li>`;
     els.allShiftCard.hidden = true;
     return;
   }
@@ -315,7 +315,7 @@ function renderShift(data) {
             )}</span></li>`
         )
         .join("")
-    : "<li>この月のシフトはありません。</li>";
+    : '<li class="empty">この月のシフトはありません。</li>';
 
   // ---- みんなのシフト（名前 × 日付の表。横にスクロール） ----
   //   どの日の列も同じ幅。マスの真ん中に始まりの時間。終わりの時間がある日だけ、下にうっすら小さく書く
@@ -332,9 +332,16 @@ function renderShift(data) {
     html += `<th class="${cls}">${Number(d.slice(-2))}<br>${holiday ? "祝" : WEEKDAYS[wd]}</th>`;
   }
   html += "</tr></thead><tbody>";
-  for (const person of data.staff) {
+  // ヘルプの人（help: 1）は、通常の人の下に「ヘルプ」の区切りを入れて出す
+  const ordered = [...data.staff.filter((p) => !p.help), ...data.staff.filter((p) => p.help)];
+  let helpLabelDone = false;
+  for (const person of ordered) {
     // シフトが1日もない人は表に出さない
     if (!dates.some((d) => byKey.has(`${person.id}|${d}`))) continue;
+    if (person.help && !helpLabelDone) {
+      helpLabelDone = true;
+      html += `<tr class="help-sep"><td class="name">ヘルプ</td><td colspan="${dates.length}"></td></tr>`;
+    }
     html += `<tr class="${person.id === data.me ? "me-row" : ""}"><td class="name">${escapeHtml(person.name)}</td>`;
     for (const d of dates) {
       const a = byKey.get(`${person.id}|${d}`);
@@ -342,7 +349,7 @@ function renderShift(data) {
       // 終わりの時間がある日（ラストまでではない日）だけ、下にうっすら小さく「〜15」と書く
       const end = a?.end_time ? `<span class="v-end">〜${escapeHtml(shortTime(a.end_time))}</span>` : "";
       html += a
-        ? `<td class="on${todayCls}">${escapeHtml(shortTime(a.start_time))}${end}</td>`
+        ? `<td class="on${todayCls}">${a.start_time ? escapeHtml(shortTime(a.start_time)) : "○"}${end}</td>` // 時間が決まっていない日は ○
         : `<td class="${todayCls.trim()}"></td>`;
     }
     html += "</tr>";
@@ -456,7 +463,7 @@ function renderDone() {
     .join("");
 
   if (sub.days.length === 0) {
-    els.summaryDays.innerHTML = "<li>入れる日はありません</li>";
+    els.summaryDays.innerHTML = '<li class="empty">入れる日はありません</li>';
   } else {
     els.summaryDays.innerHTML = sub.days
       .map((d) => {

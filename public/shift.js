@@ -119,7 +119,9 @@ async function load() {
     }
     const shifts = new Map(sch.assignments.map((a) => [keyOf(a.staff_id, a.date), a]));
 
-    state = { period, staff: sub.staff, rules: sub.rules, schedule: sch.schedule, prefs, subs, shifts };
+    // ヘルプの人は、通常の人の下にまとめて出す（それぞれの中は名簿の並び順のまま）
+    const staff = [...sub.staff.filter((p) => !p.is_help), ...sub.staff.filter((p) => p.is_help)];
+    state = { period, staff, rules: sub.rules, schedule: sch.schedule, prefs, subs, shifts };
     render();
   } catch (err) {
     handleError(err);
@@ -234,6 +236,11 @@ function setMessage(text, type = "") {
 // シフト表
 // ---------------------------------------------------------
 
+// 希望を出していないヘルプの人か（その人はどの日に入れても「希望が出ていない」と言わない）
+function isFreeHelp(person) {
+  return Boolean(person.is_help) && !state.subs.has(person.id);
+}
+
 function renderGrid() {
   const { period, staff, rules, prefs, shifts } = state;
   const dates = Array.from({ length: daysInMonth(period) }, (_, i) => toDate(period, i + 1));
@@ -247,9 +254,17 @@ function renderGrid() {
   const count = { ok: newCounter(), maybe: newCounter() };
 
   let body = "<tbody>";
+  let helpLabelDone = false;
   for (const person of staff) {
+    // ヘルプの人の前に、区切りの行を1つ入れる
+    if (person.is_help && !helpLabelDone) {
+      helpLabelDone = true;
+      body += `<tr class="help-sep"><td class="name">ヘルプ</td><td></td><td></td><td></td><td></td><td colspan="${dates.length}"></td></tr>`;
+    }
     let days = 0;
     let cells = "";
+    // 希望を出していないヘルプの人は、どの日も「希望が出ていない日」として赤くしない（ヘルプは店長が日を決めるので）
+    const freeHelp = isFreeHelp(person);
     const okDays = []; // ○を出した日（定休日をのぞく）
     const cutDays = []; // ○なのに入れていない日（＝削った日）
     for (const date of dates) {
@@ -259,13 +274,13 @@ function renderGrid() {
         okDays.push(date);
         if (!shift) cutDays.push(date);
       }
-      const cls = ["cell", pref ? `pref-${pref.status}` : "pref-none"];
+      const cls = ["cell", pref ? `pref-${pref.status}` : freeHelp ? "pref-free" : "pref-none"];
       if (closed.has(date)) cls.push("closed");
       let inner = pref ? `<span class="pref">${pref.status === "ok" ? "○" : "△"}</span>` : "";
       if (shift) {
         days++;
         cls.push("assigned");
-        if (!pref) cls.push("outside"); // 希望が出ていない日に入れた
+        if (!pref && !freeHelp) cls.push("outside"); // 希望が出ていない日に入れた
         const c = count.ok;
         c.all[date]++;
         if (person.gender === "male") c.male[date]++;
@@ -358,6 +373,7 @@ function renderIssues(dates, judged) {
   }
 
   for (const person of staff) {
+    if (isFreeHelp(person)) continue; // 希望を出していないヘルプの人は、ここには出さない
     // 希望が出ていない日に入っている
     const outside = dates.filter((d) => shifts.has(keyOf(person.id, d)) && !prefs.has(keyOf(person.id, d)));
     if (outside.length) {
@@ -530,7 +546,13 @@ function renderPrintSheet() {
   //   （終わりが空欄＝ラストまでの日は、開始の時間だけ）
   const perDay = Object.fromEntries(dates.map((d) => [d, 0]));
   let body = "<tbody>";
+  let helpLabelDone = false;
   for (const person of staff) {
+    // ヘルプの人の前に、区切りの行を1つ入れる
+    if (person.is_help && !helpLabelDone) {
+      helpLabelDone = true;
+      body += `<tr class="p-help-sep"><td class="p-name">ヘルプ</td><td colspan="${dates.length + 1}"></td></tr>`;
+    }
     let days = 0;
     let cells = "";
     for (const date of dates) {
@@ -541,7 +563,8 @@ function renderPrintSheet() {
       }
       days++;
       perDay[date]++;
-      const start = `<span class="p-start">${escapeHtml(shortTime(shift.start_time))}</span>`;
+      // 時間が決まっていない日は ○
+      const start = `<span class="p-start">${shift.start_time ? escapeHtml(shortTime(shift.start_time)) : "○"}</span>`;
       const end = shift.end_time ? `<span class="p-end">〜${escapeHtml(shortTime(shift.end_time))}</span>` : "";
       cells += `<td class="p-on">${start}${end}</td>`;
     }

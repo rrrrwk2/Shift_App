@@ -11,6 +11,7 @@ const els = {
   grid: $("grid"),
   staffName: $("staff-name"),
   staffAdd: $("staff-add"),
+  staffHelp: $("staff-help"),
   staffMessage: $("staff-message"),
   staffList: $("staff-list"),
   remindHint: $("remind-hint"),
@@ -122,13 +123,11 @@ async function load() {
   try {
     const data = await adminApi(`/api/admin/submissions?period=${period}`);
     drafts = new Set(data.drafts ?? []);
-    gridData = {
-      period,
-      staff: data.staff,
-      subs: new Map(data.submissions.map((s) => [s.staff_id, s])),
-      rules: data.rules,
-    };
-    renderGrid(period, data.staff, data.submissions, data.period_info, data.rules);
+    const subs = new Map(data.submissions.map((s) => [s.staff_id, s]));
+    // ヘルプの人は希望を出さないので、希望の一覧には出さない（出してくれた場合だけ出す）
+    const wishStaff = data.staff.filter((p) => !p.is_help || subs.has(p.id));
+    gridData = { period, staff: wishStaff, subs, rules: data.rules };
+    renderGrid(period, wishStaff, data.submissions, data.period_info, data.rules);
     renderRulesForm(data.rules);
     renderRequests(data.change_requests);
     renderReminders(data);
@@ -441,7 +440,8 @@ function renderReminders(data) {
 
   // ---- 未提出の人の一覧（チェックを付けて送る） ----
   const submitted = new Set(data.submissions.map((s) => s.staff_id));
-  const unsubmitted = data.staff.filter((p) => !submitted.has(p.id));
+  // ヘルプの人には提出のお願いを送らない
+  const unsubmitted = data.staff.filter((p) => !p.is_help && !submitted.has(p.id));
   remindAvailable = data.period_info.open && data.reminder_ready;
 
   els.unsubmittedTitle.textContent = `未提出の人（${unsubmitted.length}人）`;
@@ -611,6 +611,12 @@ function renderStaffList(staff) {
     const info = document.createElement("div");
     const name = document.createElement("div");
     name.textContent = person.name;
+    if (person.is_help) {
+      const badge = document.createElement("span");
+      badge.className = "help-badge";
+      badge.textContent = "ヘルプ";
+      name.append(" ", badge);
+    }
     const line = document.createElement("div");
     line.className = "hint";
     line.style.margin = "0";
@@ -646,6 +652,15 @@ function renderStaffList(staff) {
     level.value = person.level ?? "";
     level.addEventListener("change", () => onChangeLevel(person, level.value || null));
     buttons.append(level);
+
+    // ヘルプ（ほかの店などから応援に来る人）かどうか。シフト表では通常の人の下に分けて出す
+    const kind = document.createElement("select");
+    kind.className = "gender-select";
+    kind.setAttribute("aria-label", `${person.name} さんの区分`);
+    kind.innerHTML = '<option value="0">通常</option><option value="1">ヘルプ</option>';
+    kind.value = person.is_help ? "1" : "0";
+    kind.addEventListener("change", () => onChangeHelp(person, kind.value === "1"));
+    buttons.append(kind);
     if (person.linked) {
       const unlink = document.createElement("button");
       unlink.type = "button";
@@ -863,17 +878,30 @@ async function onUnlinkStaff(person) {
 async function onAddStaff() {
   const name = els.staffName.value.trim();
   if (!name) return;
+  const isHelp = els.staffHelp.checked;
   els.staffAdd.disabled = true;
   try {
-    await adminApi("/api/admin/staff", { method: "POST", body: { name } });
+    await adminApi("/api/admin/staff", { method: "POST", body: { name, is_help: isHelp } });
     els.staffName.value = "";
-    setStaffMessage(`${name} さんを追加しました`, "success");
+    els.staffHelp.checked = false;
+    setStaffMessage(`${name} さんを${isHelp ? "ヘルプとして" : ""}追加しました`, "success");
     await load();
   } catch (err) {
     if (err instanceof AuthError) handleError(err);
     else setStaffMessage(err.message, "error");
   } finally {
     els.staffAdd.disabled = false;
+  }
+}
+
+async function onChangeHelp(person, isHelp) {
+  try {
+    await adminApi("/api/admin/staff/help", { method: "POST", body: { id: person.id, is_help: isHelp } });
+    setStaffMessage(`${person.name} さんを${isHelp ? "ヘルプ" : "通常"}にしました`, "success");
+    await load();
+  } catch (err) {
+    if (err instanceof AuthError) handleError(err);
+    else setStaffMessage(err.message, "error");
   }
 }
 
