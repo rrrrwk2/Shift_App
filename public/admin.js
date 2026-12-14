@@ -32,6 +32,11 @@ const els = {
   ruleFemale: $("rule-female"),
   ruleClosed: $("rule-closed"),
   ruleDates: $("rule-dates"),
+  monthCap: $("month-cap"),
+  monthCapTitle: $("month-cap-title"),
+  monthCapText: $("month-cap-text"),
+  monthCapFill: $("month-cap-fill"),
+  monthCapMessage: $("month-cap-message"),
   wishPdfButton: $("wish-pdf-button"),
   pdfMessage: $("pdf-message"),
   printSheet: $("print-sheet"),
@@ -81,6 +86,13 @@ async function init() {
   els.ruleDateAdd.addEventListener("click", () => {
     els.ruleDates.append(dateRuleRow("", {}));
     els.ruleDates.lastElementChild.querySelector("input[type=date]").focus();
+  });
+  els.monthCapFill.addEventListener("click", onFillMonthCap);
+  els.monthCapText.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") onFillMonthCap();
+  });
+  els.monthCap.addEventListener("input", (e) => {
+    if (e.target.matches("input[data-date]")) markMonthCapDay(e.target);
   });
   els.ruleDates.addEventListener("click", (e) => {
     if (e.target.closest(".date-rule-remove")) e.target.closest("li").remove();
@@ -331,15 +343,123 @@ function renderRulesForm(rules) {
       } />${w}</label>`
   ).join("");
 
-  // 特定の日だけの設定（日付の順に並べる）
+  renderMonthCap(rules);
+
+  // 特定の日だけの最低人数（日付の順に並べる。人数・休みだけの日は「日ごとの定員」のほうで見る）
   els.ruleDates.innerHTML = "";
   const overrides = rules.date_overrides ?? {};
-  for (const date of Object.keys(overrides).sort()) els.ruleDates.append(dateRuleRow(date, overrides[date]));
+  for (const date of Object.keys(overrides).sort()) {
+    if (DATE_RULE_FIELDS.some(([field]) => overrides[date][field] != null)) {
+      els.ruleDates.append(dateRuleRow(date, overrides[date]));
+    }
+  }
 }
 
-// 特定の日の設定の1行（日付・定員・ベテラン・男性・女性・定休日・削除）
+// ---------------------------------------------------------
+// 日ごとの定員（上で選んでいる月のカレンダーに、1日ずつ人数を入れる）
+//   空欄 … いつもの曜日（祝日）の人数。0 … お店の休み
+//   保存すると、特定の日の設定（date_overrides）の capacity / closed として保存する
+// ---------------------------------------------------------
+
+// 毎週の定休日の曜日か（その日だけの設定は見ない）
+function weeklyClosed(date, closedWeekdays) {
+  return closedWeekdays.includes(weekdayOf(date));
+}
+
+// その日のいつもの定員（曜日・祝日の人数）。capacity は { "0": 3, …, holiday: 3 }
+function usualCapacity(date, capacity) {
+  return capacity?.[isHoliday(date) ? "holiday" : String(weekdayOf(date))] ?? null;
+}
+
+function renderMonthCap(rules) {
+  const period = els.periodSelect.value;
+  els.monthCapTitle.textContent = `日ごとの定員（${formatPeriod(period)}）`;
+  els.monthCapMessage.textContent = "";
+  let html = WEEKDAYS.map((w, i) => `<div class="head${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${w}</div>`).join("");
+  html += "<div></div>".repeat(firstWeekday(period));
+  for (let day = 1; day <= daysInMonth(period); day++) {
+    const date = toDate(period, day);
+    const special = specialOf(date, rules);
+    const value = special?.closed ? 0 : special?.capacity ?? "";
+    const usual = weeklyClosed(date, rules.closed_weekdays) ? "休" : usualCapacity(date, rules.capacity) ?? "";
+    const wd = weekdayOf(date);
+    const cls = wd === 0 || isHoliday(date) ? "sun" : wd === 6 ? "sat" : "";
+    html += `<label class="day ${cls}"><span class="num">${day}</span><input type="number" min="0" max="99" inputmode="numeric" data-date="${date}" value="${value}" placeholder="${usual}" aria-label="${formatDate(date)}の定員" /></label>`;
+  }
+  els.monthCap.innerHTML = html;
+  for (const input of els.monthCap.querySelectorAll("input[data-date]")) markMonthCapDay(input);
+}
+
+// 0（休み）の日はグレー、いつも（うすい数字）と違う人数の日は枠に色をつける
+function markMonthCapDay(input) {
+  const day = input.closest(".day");
+  day.classList.toggle("closed", input.value === "0");
+  day.classList.toggle("changed", input.value !== "" && input.value !== "0" && input.value !== input.placeholder);
+}
+
+// 「0 0 0 4 4 5 …」のような1日から順の人数を、カレンダーにまとめて入れる
+function onFillMonthCap() {
+  const period = els.periodSelect.value;
+  const days = daysInMonth(period);
+  const text = els.monthCapText.value.normalize("NFKC").trim();
+  const setMessage = (message, type) => {
+    els.monthCapMessage.textContent = message;
+    els.monthCapMessage.className = `message ${type}`;
+  };
+  if (!text) return setMessage("人数を1日から順に入れてください", "error");
+  // 区切りは空白・タブ・カンマ・改行。「休」は0、「-」は空欄（いつもの人数）
+  const tokens = text.split(/[\s,、]+/).filter(Boolean);
+  const values = [];
+  for (const token of tokens) {
+    if (/^\d{1,2}$/.test(token)) values.push(String(Number(token)));
+    else if (token === "休") values.push("0");
+    else if (/^[-ー]$/.test(token)) values.push("");
+    else return setMessage(`「${token}」は人数として読めません（数字か「休」で入れてください）`, "error");
+  }
+  if (values.length !== days) {
+    return setMessage(`${formatPeriod(period)}は${days}日まであるので、${days}個入れてください（いまは${values.length}個）`, "error");
+  }
+  els.monthCap.querySelectorAll("input[data-date]").forEach((input, i) => {
+    input.value = values[i];
+    markMonthCapDay(input);
+  });
+  setMessage("カレンダーに入れました。まちがいがないか見て、下の「保存」を押してください", "success");
+}
+
+// 保存する「特定の日の設定」を作る（日ごとの定員 ＋ 特定の日だけの最低人数）
+//   いつもの曜日の人数と同じ日は保存しない（表の「＊」が、本当にいつもと違う日だけに付くように）
+function buildDateOverrides(num, closedWeekdays, capacity) {
+  const blank = (date) => ({ closed: weeklyClosed(date, closedWeekdays), capacity: null, min_veteran: null, min_male: null, min_female: null });
+  const result = {};
+  // ほかの月の人数・休みは今のまま（最低人数は、下の一覧の内容で入れ直す）
+  for (const [date, rule] of Object.entries(currentRules.date_overrides ?? {})) {
+    result[date] = { ...blank(date), closed: !!rule.closed, capacity: rule.capacity ?? null };
+  }
+  // 表示している月の日ごとの定員
+  for (const input of els.monthCap.querySelectorAll("input[data-date]")) {
+    const date = input.dataset.date;
+    const value = num(input);
+    const rule = result[date] ?? blank(date);
+    const usual = !weeklyClosed(date, closedWeekdays) && value === usualCapacity(date, capacity);
+    if (value === 0) Object.assign(rule, { closed: true, capacity: null });
+    else if (value !== null && !usual) Object.assign(rule, { closed: false, capacity: value });
+    else Object.assign(rule, { closed: weeklyClosed(date, closedWeekdays), capacity: null });
+    result[date] = rule;
+  }
+  // 特定の日だけの最低人数
+  for (const [date, mins] of Object.entries(readDateRules(num))) {
+    result[date] = { ...(result[date] ?? blank(date)), ...mins };
+  }
+  // 何も変えていない日（人数の設定がなく、休みかどうかもいつもの曜日どおり）は保存しない
+  for (const [date, rule] of Object.entries(result)) {
+    const none = ["capacity", ...DATE_RULE_FIELDS.map(([field]) => field)].every((f) => rule[f] == null);
+    if (none && rule.closed === weeklyClosed(date, closedWeekdays)) delete result[date];
+  }
+  return result;
+}
+
+// 特定の日の最低人数の1行（日付・ベテラン・男性・女性・削除）
 const DATE_RULE_FIELDS = [
-  ["capacity", "定員", "人"],
   ["min_veteran", "ベテラン", "人以上"],
   ["min_male", "男性", "人以上"],
   ["min_female", "女性", "人以上"],
@@ -353,27 +473,25 @@ function dateRuleRow(date, rule) {
       ([field, label, unit]) =>
         `<label>${label}<input type="number" min="0" max="99" inputmode="numeric" data-field="${field}" />${unit}</label>`
     ).join("")}
-    <label class="check-row"><input type="checkbox" data-field="closed" />定休日</label>
     <button type="button" class="date-rule-remove danger-outline">削除</button>`;
   li.querySelector("input[type=date]").value = date;
   for (const [field] of DATE_RULE_FIELDS) li.querySelector(`[data-field="${field}"]`).value = rule[field] ?? "";
-  li.querySelector('[data-field="closed"]').checked = !!rule.closed;
   return li;
 }
 
-// 特定の日の設定を、保存する形（{ "2026-12-24": { capacity: 6, ... } }）にまとめる
+// 特定の日の最低人数を、{ "2026-12-24": { min_veteran: 2, ... } } の形にまとめる
 function readDateRules(num) {
   const result = {};
   for (const li of els.ruleDates.children) {
     const date = li.querySelector("input[type=date]").value;
-    const rule = { closed: li.querySelector('[data-field="closed"]').checked };
+    const rule = {};
     for (const [field] of DATE_RULE_FIELDS) rule[field] = num(li.querySelector(`[data-field="${field}"]`));
-    const empty = !rule.closed && DATE_RULE_FIELDS.every(([field]) => rule[field] === null);
+    const empty = DATE_RULE_FIELDS.every(([field]) => rule[field] === null);
     if (!date) {
       if (empty) continue; // 何も入れていない行は無視する
-      throw new Error("「特定の日だけの設定」で日付が入っていない行があります");
+      throw new Error("「特定の日だけの最低人数」で日付が入っていない行があります");
     }
-    if (result[date]) throw new Error(`「特定の日だけの設定」で ${formatDate(date)} が2つあります`);
+    if (result[date]) throw new Error(`「特定の日だけの最低人数」で ${formatDate(date)} が2つあります`);
     if (!empty) result[date] = rule;
   }
   return result;
@@ -384,9 +502,10 @@ async function onSaveRules() {
   const capacity = Object.fromEntries(
     [...els.ruleCapacity.querySelectorAll("input")].map((input) => [input.dataset.key, num(input)])
   );
+  const closedWeekdays = [...els.ruleClosed.querySelectorAll("input:checked")].map((b) => Number(b.value));
   let dateOverrides;
   try {
-    dateOverrides = readDateRules(num);
+    dateOverrides = buildDateOverrides(num, closedWeekdays, capacity);
   } catch (err) {
     setRulesMessage(err.message, "error");
     return;
@@ -396,7 +515,7 @@ async function onSaveRules() {
     min_veteran: num(els.ruleVeteran),
     min_male: num(els.ruleMale),
     min_female: num(els.ruleFemale),
-    closed_weekdays: [...els.ruleClosed.querySelectorAll("input:checked")].map((b) => Number(b.value)),
+    closed_weekdays: closedWeekdays,
     date_overrides: dateOverrides,
   };
   els.rulesSave.disabled = true;

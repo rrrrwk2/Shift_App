@@ -78,9 +78,20 @@
           <p class="hint" style="margin: 12px 0 6px"><strong>定休日（毎週）</strong>：お店が休みの曜日。スタッフはその日を選べなくなり、表ではグレーになる。</p>
           <div id="rule-closed" class="weekday-checks"></div>
 
-          <!-- 特定の日だけ人数を変える（クリスマス・年末など） -->
+          <!-- 日ごとの定員：上で選んでいる月の1日ずつの人数（店長の表の「必要人数」をそのまま入れる） -->
           <p class="hint" style="margin: 14px 0 6px">
-            <strong>特定の日だけの設定</strong>：クリスマスや年末など、その日だけ人数を変える。空欄の項目はいつもどおり。年末年始などの休みは「定休日」にチェック（毎週の定休日の曜日でも、ここに追加してチェックを外せば営業日になる）。
+            <strong id="month-cap-title">日ごとの定員</strong>：1日ずつの定員。店長の表の人数を1日から順に下の欄へ入れて「まとめて入れる」を押すと、一度に入る（1日ずつ直してもよい）。空欄・うすい数字の日は上の曜日の人数のまま。<strong>0 はお店の休み</strong>（スタッフはその日を選べなくなる）。
+          </p>
+          <div class="month-cap-paste">
+            <input id="month-cap-text" type="text" inputmode="numeric" placeholder="例：0 0 0 4 4 5 …" aria-label="1日から順の人数" />
+            <button id="month-cap-fill" type="button">まとめて入れる</button>
+          </div>
+          <div id="month-cap-message" class="message"></div>
+          <div id="month-cap" class="calendar month-cap"></div>
+
+          <!-- 特定の日だけ最低人数を変える -->
+          <p class="hint" style="margin: 14px 0 6px">
+            <strong>特定の日だけの最低人数</strong>：その日だけ、ベテラン・男性・女性の人数を変える。空欄の項目はいつもどおり。
           </p>
           <ul id="rule-dates" class="date-rules"></ul>
           <button id="rule-date-add" type="button">日付を追加</button>

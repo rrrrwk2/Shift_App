@@ -1680,3 +1680,74 @@ table.grid tr.help-sep td {
 .import-dialog {
   width: min(640px, calc(100vw - 24px));
 }
+
+/* ---------- 日ごとの定員（希望の一覧の「定員人数の設定」） ---------- */
+.month-cap-paste {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.month-cap-paste input {
+  flex: 1;
+  min-width: 0;
+}
+
+.month-cap-paste button {
+  flex: 0 0 auto;
+}
+
+.month-cap {
+  gap: 4px;
+  margin-bottom: 8px;
+  max-width: 420px;
+}
+
+.month-cap .day {
+  aspect-ratio: auto;
+  min-height: 0;
+  padding: 2px 2px 4px;
+  gap: 2px;
+}
+
+.month-cap .day .num {
+  font-size: 0.75rem;
+}
+
+.month-cap .day input {
+  width: 100%;
+  max-width: 3em;
+  padding: 3px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card, var(--bg));
+  color: var(--text);
+  text-align: center;
+  font-size: 0.95rem;
+  -moz-appearance: textfield;
+}
+
+.month-cap .day input::-webkit-outer-spin-button,
+.month-cap .day input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.month-cap .day input::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* いつもと違う人数を入れた日 */
+.month-cap .day.changed {
+  border-color: var(--accent);
+}
+
+/* 0（お店の休み）の日 */
+.month-cap .day.closed {
+  background: var(--closed-bg, #e5e5e5);
+}
+
+.month-cap .day.closed input {
+  color: var(--muted);
+}

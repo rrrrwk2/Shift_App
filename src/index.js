@@ -659,7 +659,12 @@ async function saveRules(env, body) {
   if (typeof overrides !== "object" || Array.isArray(overrides)) {
     return json({ error: "特定の日の設定が正しくありません" }, 400);
   }
-  const dates = Object.keys(overrides).sort();
+  // 3か月より前の日の設定は、もう使わないので捨てる（日ごとの定員を毎月入れても、上限に届かないように）
+  const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const cutoff = new Date(Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth() - 3, 1)).toISOString().slice(0, 10);
+  const dates = Object.keys(overrides)
+    .filter((date) => !(isValidDate(date) && date < cutoff))
+    .sort();
   if (dates.length > MAX_DATE_RULES) return json({ error: `特定の日の設定は${MAX_DATE_RULES}日までです` }, 400);
   rules.date_overrides = {};
   try {
