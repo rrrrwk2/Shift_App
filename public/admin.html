@@ -2,18 +2,36 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>シフト希望の一覧</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>希望の一覧</title>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <header style="max-width: 1200px">
-      <div class="admin-top">
-        <nav class="admin-nav"><a href="/admin" aria-current="page">希望の一覧</a><a href="/shift">シフト作成</a></nav>
-        <div id="user-bar" class="user-bar"></div>
+  <body class="has-tabbar">
+    <!-- 作成担当のメニュー（スマホでは下のタブバー、広い画面では上に浮かぶタブ） -->
+    <nav class="tabbar" aria-label="作成担当のメニュー">
+      <a href="/admin#list" data-tab="list">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/><path d="M9.5 6H20M9.5 12H20M9.5 18H20"/></svg>
+        <span>希望</span>
+      </a>
+      <a href="/shift" data-tab="shift">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14.5h2M12 14.5h2M8 17.5h2"/></svg>
+        <span>シフト作成</span>
+      </a>
+      <a href="/admin#staff" data-tab="staff">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.5 14.6c2.4-.3 4.4 1.2 5 4.4"/></svg>
+        <span>スタッフ</span>
+      </a>
+      <a href="/admin#settings" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+        <span>設定</span>
+      </a>
+    </nav>
+
+    <header class="wide-head">
+      <div class="head-row">
+        <h1 id="page-title">希望の一覧</h1>
+        <span id="period-wrap" class="period-pill"><select id="period-select" aria-label="対象の月"></select></span>
       </div>
-      <h1>シフト希望の一覧</h1>
-      <p>作成担当用の画面。</p>
     </header>
 
     <main class="wide">
@@ -21,133 +39,183 @@
       <section id="auth-section" class="card" style="max-width: 520px"></section>
 
       <div id="content" hidden>
-        <section class="card">
-          <div class="row" style="flex-wrap: wrap">
-            <div style="min-width: 160px; flex: 0 0 auto">
-              <label for="period-select">対象の月</label>
-              <select id="period-select"></select>
-            </div>
-            <div id="summary" style="color: var(--muted)"></div>
-            <button id="reload-button" type="button" style="flex: 0 0 auto">再読み込み</button>
-            <button id="wish-pdf-button" type="button" style="flex: 0 0 auto">希望のPDF</button>
+        <!-- ================= 一覧（希望） ================= -->
+        <div data-panel="list">
+          <div id="stats" class="stats"></div>
+
+          <div id="requests-card" hidden>
+            <h2 id="requests-title" class="section-title">変更の申請</h2>
+            <section class="card" style="padding-top: 4px; padding-bottom: 4px">
+              <ul id="requests-list" class="request-list"></ul>
+            </section>
           </div>
+
+          <div class="head-row" style="margin: 22px 16px 7px">
+            <h2 class="section-title" style="margin: 0">希望の表</h2>
+            <button id="wish-pdf-button" type="button" class="plain" style="min-height: 0; padding: 0">PDFで保存</button>
+          </div>
+          <div class="table-wrap">
+            <table id="grid" class="grid"></table>
+          </div>
+          <div class="legend">
+            <span><span class="legend-box good"></span>条件どおり</span>
+            <span><span class="legend-box warn"></span>あと1人（△で足りる）</span>
+            <span><span class="legend-box ng"></span>2人以上</span>
+            <span>＊その日だけの設定　休 お店の休み</span>
+          </div>
+          <p class="hint" style="margin: 6px 4px 0">名前を押すと、その人の希望を代わりに入力できます。○△の下は希望の時間（17-L は17時からラストまで）。</p>
           <div id="pdf-message" class="message error"></div>
-        </section>
 
-        <section id="remind-card" class="card">
-          <h2>提出のお願い（LINE）</h2>
-          <p class="hint" id="remind-hint">
-            締切の3日前（12日）と前日（14日）の12:00に、まだ提出していない人へLINEで自動送信。LINE連携済みの人のみ。
-          </p>
-          <p class="hint" id="line-quota" style="margin-top: -4px"></p>
-
-          <!-- 未提出の人：チェックを付けた人にだけ個別にお願いを送れる -->
-          <h3 id="unsubmitted-title" class="sub-title">未提出の人</h3>
-          <label id="check-all-label" class="check-row">
-            <input id="check-all" type="checkbox" />
-            <span>全員選ぶ</span>
-          </label>
-          <ul id="unsubmitted-list" class="unsubmitted-list"></ul>
-          <button id="remind-button" type="button" disabled>選んだ人に送る</button>
-          <div id="remind-message" class="message"></div>
-
-          <h3 class="sub-title">送信記録</h3>
-          <ul id="remind-log" class="remind-log"></ul>
-        </section>
-
-        <section id="requests-card" class="card" hidden>
-          <h2 id="requests-title">変更の申請</h2>
-          <ul id="requests-list" class="request-list"></ul>
-        </section>
-
-        <!-- 毎日のルール：足りない日を色で知らせる -->
-        <details id="rules-card" class="card rules-card">
-          <summary><h2>定員人数の設定</h2></summary>
-          <p class="hint" style="margin-bottom: 6px">
-            <strong>定員</strong>：少ない日・多い日を色付け。
-          </p>
-          <div id="rule-capacity" class="capacity-grid"></div>
-          <p class="hint" style="margin: 14px 0 6px">
-            <strong>最低限必要な人数</strong>：人数がいない日を知らせる。
-          </p>
-          <div class="rules-grid">
-            <label>ベテラン<input id="rule-veteran" type="number" min="0" max="99" inputmode="numeric" />人以上</label>
-            <label>男性<input id="rule-male" type="number" min="0" max="99" inputmode="numeric" />人以上</label>
-            <label>女性<input id="rule-female" type="number" min="0" max="99" inputmode="numeric" />人以上</label>
+          <div id="issues-card" hidden>
+            <h2 id="issues-title" class="section-title">調整が必要な日</h2>
+            <section class="card" style="padding-top: 0; padding-bottom: 0">
+              <div id="issues-list" class="issue-groups"></div>
+            </section>
           </div>
-          <p class="hint" style="margin: 12px 0 6px"><strong>定休日（毎週）</strong>：お店が休みの曜日。スタッフはその日を選べなくなり、表ではグレーになる。</p>
-          <div id="rule-closed" class="weekday-checks"></div>
 
-          <!-- 日ごとの定員：上で選んでいる月の1日ずつの人数（店長の表の「必要人数」をそのまま入れる） -->
-          <p class="hint" style="margin: 14px 0 6px">
-            <strong id="month-cap-title">日ごとの定員</strong>：1日ずつの定員。店長の表の人数を1日から順に下の欄へ入れて「まとめて入れる」を押すと、一度に入る（1日ずつ直してもよい）。空欄・うすい数字の日は上の曜日の人数のまま。<strong>0 はお店の休み</strong>（スタッフはその日を選べなくなる）。
+          <h2 class="section-title">提出のお願い（LINE）</h2>
+          <section id="remind-card" class="card">
+            <h3 id="unsubmitted-title" class="sub-title" style="margin-top: 0">まだの人</h3>
+            <label id="check-all-label" class="check-row" style="margin-bottom: 6px">
+              <input id="check-all" type="checkbox" />
+              <span>全員を選ぶ</span>
+            </label>
+            <ul id="unsubmitted-list" class="unsubmitted-list"></ul>
+            <button id="remind-button" type="button" disabled>選んだ人に送る</button>
+            <div id="remind-message" class="message"></div>
+            <h3 class="sub-title">送った記録</h3>
+            <ul id="remind-log" class="remind-log"></ul>
+          </section>
+          <p class="section-foot">
+            <span id="remind-hint">締切の3日前と前日の12時に、まだの人へ自動で送ります（LINE連携している人だけ）。</span>
+            <span id="line-quota"></span>
           </p>
-          <div class="month-cap-paste">
-            <input id="month-cap-text" type="text" inputmode="numeric" placeholder="例：0 0 0 4 4 5 …" aria-label="1日から順の人数" />
-            <button id="month-cap-fill" type="button">まとめて入れる</button>
-          </div>
-          <div id="month-cap-message" class="message"></div>
-          <div id="month-cap" class="calendar month-cap"></div>
-
-          <!-- 特定の日だけ最低人数を変える -->
-          <p class="hint" style="margin: 14px 0 6px">
-            <strong>特定の日だけの最低人数</strong>：その日だけ、ベテラン・男性・女性の人数を変える。空欄の項目はいつもどおり。
-          </p>
-          <ul id="rule-dates" class="date-rules"></ul>
-          <button id="rule-date-add" type="button">日付を追加</button>
-
-          <button id="rules-save" type="button" class="primary" style="margin-top: 12px">保存</button>
-          <div id="rules-message" class="message"></div>
-        </details>
-
-        <div class="table-wrap">
-          <table id="grid" class="grid"></table>
         </div>
-        <p class="hint" style="margin-top: 8px">
-          ○△の下の時間は、その日だけの指定がなければその人の基本の時間（17-L は17時からラストまで）。<br />名前をタップすると、その人の希望を代わりに入力・修正できる（遅れて出した人など）。備考はタップで全文。
-        </p>
-        <p class="hint legend">
-          <span class="legend-box good"></span>条件どおり
-          <span class="legend-box warn"></span>1人足りない・多い（または△の人も入れば足りる）
-          <span class="legend-box ng"></span>2人以上足りない・多い
-          ／ 日付の＊はその日だけの設定あり、「休」は定休日
-        </p>
 
-        <!-- ルールを満たさない日の一覧 -->
-        <section id="issues-card" class="card issues-card" hidden>
-          <h2 id="issues-title">調整が必要な日</h2>
-          <ul id="issues-list" class="issues-list"></ul>
-        </section>
+        <!-- ================= スタッフ ================= -->
+        <div data-panel="staff" hidden>
+          <h2 class="section-title">スタッフを追加</h2>
+          <section class="card">
+            <div class="row">
+              <input id="staff-name" type="text" maxlength="30" placeholder="名前" />
+              <button id="staff-add" type="button" style="flex: 0 0 auto; min-height: 44px">追加</button>
+            </div>
+            <label class="switch-row" style="margin-top: 12px">
+              <span>ヘルプ（応援に来る人）</span>
+              <input id="staff-help" type="checkbox" class="switch" />
+            </label>
+            <div id="staff-message" class="message"></div>
+          </section>
+          <p class="section-foot">追加したら名前を押して招待コードを発行し、本人にだけ個別のトークで送ってください。</p>
 
-        <section class="card" style="margin-top: 20px; max-width: 480px">
-          <h2>スタッフの登録・変更</h2>
-          <p class="hint">名前を登録したら「招待コード」を発行して、本人にだけ個別のトークで送る。スタッフはLINEで初めて開いたときにそのコードを入れて登録する（コードは7日間・1回だけ有効）。</p>
-          <div class="row">
-            <input id="staff-name" type="text" maxlength="30" placeholder="名前" />
-            <button id="staff-add" type="button" style="flex: 0 0 auto">追加</button>
-          </div>
-          <label class="check-row" style="margin-top: 6px">
-            <input id="staff-help" type="checkbox" />
-            <span>ヘルプ（ほかの店などから応援に来る人）として追加</span>
-          </label>
-          <div id="staff-message" class="message"></div>
-          <ul id="staff-list" class="staff-list"></ul>
-        </section>
-        <section class="card" style="margin-top: 20px; max-width: 480px">
-          <h2>管理者（この画面に入れる人）</h2>
-          <p class="hint">管理者は全員の希望・性別・レベル・シフトを見られる。必要な人だけにして、辞めた人はすぐ外す。</p>
-          <ul id="admin-list" class="staff-list"></ul>
-          <button id="admin-invite" type="button" style="margin-top: 10px">管理者の招待コードを発行</button>
+          <h2 id="staff-title" class="section-title">スタッフ</h2>
+          <ul id="staff-list" class="list staff-list"></ul>
+          <p class="section-foot">⋮⋮ をドラッグすると並び順を変えられます。</p>
+
+          <h2 class="section-title">管理者（この画面に入れる人）</h2>
+          <ul id="admin-list" class="list"></ul>
+          <button id="admin-invite" type="button" class="secondary" style="margin: -12px 0 0">管理者の招待コードを発行</button>
+          <p class="section-foot" style="margin-top: 8px">管理者は全員の希望とシフトを見られます。辞めた人はすぐ外してください。</p>
           <div id="admin-message" class="message"></div>
-        </section>
+        </div>
+
+        <!-- ================= 設定 ================= -->
+        <div data-panel="settings" hidden>
+          <div id="rules-card">
+            <h2 class="section-title">曜日ごとの定員</h2>
+            <section class="card">
+              <div id="rule-capacity" class="capacity-grid"></div>
+            </section>
+            <p class="section-foot">1日に入ってほしい人数です。足りない日・多い日に色がつきます。</p>
+
+            <h2 class="section-title">最低限いてほしい人数</h2>
+            <section class="card">
+              <div class="rules-grid">
+                <label>ベテラン<input id="rule-veteran" type="number" min="0" max="99" inputmode="numeric" />人以上</label>
+                <label>男性<input id="rule-male" type="number" min="0" max="99" inputmode="numeric" />人以上</label>
+                <label>女性<input id="rule-female" type="number" min="0" max="99" inputmode="numeric" />人以上</label>
+              </div>
+            </section>
+
+            <h2 class="section-title">定休日（毎週）</h2>
+            <section class="card">
+              <div id="rule-closed" class="weekday-checks"></div>
+            </section>
+            <p class="section-foot">選んだ曜日は、スタッフが選べなくなります。</p>
+
+            <h2 class="section-title"><span id="month-cap-title">日ごとの定員</span></h2>
+            <section class="card">
+              <div class="month-cap-paste">
+                <input id="month-cap-text" type="text" inputmode="numeric" placeholder="例：0 0 0 4 4 5 …" aria-label="1日から順の人数" />
+                <button id="month-cap-fill" type="button">まとめて入れる</button>
+              </div>
+              <div id="month-cap-message" class="message"></div>
+              <div id="month-cap" class="calendar month-cap"></div>
+            </section>
+            <p class="section-foot">店長の表の人数を1日から順に入れて「まとめて入れる」を押すと、一度に入ります。空欄・うすい数字の日は曜日の人数のまま。0 はお店の休みです。</p>
+
+            <h2 class="section-title">特定の日だけの最低人数</h2>
+            <section class="card">
+              <ul id="rule-dates" class="date-rules"></ul>
+              <button id="rule-date-add" type="button">日付を追加</button>
+            </section>
+
+            <button id="rules-save" type="button" class="primary">設定を保存</button>
+            <div id="rules-message" class="message"></div>
+          </div>
+
+          <h2 class="section-title">アカウント</h2>
+          <section class="card">
+            <div id="user-bar" class="user-bar"></div>
+          </section>
+        </div>
       </div>
     </main>
+
+    <!-- スタッフ1人の設定（名前を押すと下から出る） -->
+    <dialog id="staff-dialog" class="cell-dialog">
+      <h2 id="staff-dialog-title" class="dialog-focus" tabindex="-1" autofocus></h2>
+      <p id="staff-dialog-line" class="hint" style="margin: 0"></p>
+
+      <h3 class="sub-title">性別</h3>
+      <div id="staff-gender" class="segmented" role="group" aria-label="性別">
+        <button type="button" data-value="">未設定</button>
+        <button type="button" data-value="male">男性</button>
+        <button type="button" data-value="female">女性</button>
+      </div>
+      <h3 class="sub-title">レベル</h3>
+      <div id="staff-level" class="segmented" role="group" aria-label="レベル">
+        <button type="button" data-value="">未設定</button>
+        <button type="button" data-value="new">新人</button>
+        <button type="button" data-value="regular">通常</button>
+        <button type="button" data-value="veteran">ベテラン</button>
+      </div>
+      <h3 class="sub-title">区分</h3>
+      <div id="staff-kind" class="segmented" role="group" aria-label="区分">
+        <button type="button" data-value="0">通常</button>
+        <button type="button" data-value="1">ヘルプ</button>
+      </div>
+      <p class="hint" style="margin-top: -6px">性別・レベルはスタッフの画面には出ません。</p>
+
+      <h3 class="sub-title">LINE</h3>
+      <button id="staff-invite" type="button" class="secondary" style="margin-top: 0">招待コードを発行</button>
+      <button id="staff-unlink" type="button" class="secondary danger" style="margin-top: 0">LINEの連携を解除</button>
+
+      <h3 class="sub-title">一覧から外す</h3>
+      <button id="staff-deactivate" type="button" class="secondary danger" style="margin-top: 0">一覧から外す（記録は残す）</button>
+      <button id="staff-delete" type="button" class="plain danger" style="width: 100%">データを完全に削除</button>
+
+      <div class="dialog-buttons">
+        <button id="staff-dialog-close" type="button">閉じる</button>
+      </div>
+      <div id="staff-dialog-message" class="message error"></div>
+    </dialog>
 
     <!-- 招待コードを表示する小さい画面 -->
     <dialog id="code-dialog" class="cell-dialog">
       <h2 id="code-title"></h2>
       <p class="code-value" id="code-value"></p>
-      <p class="hint">このコードはこの画面でしか表示されない。下の文章をコピーして、本人にだけ個別のトークで送る。</p>
+      <p class="hint">コードはここでしか表示されません。下の文章をコピーして、本人にだけ個別のトークで送ってください。</p>
       <textarea id="code-message" readonly rows="5"></textarea>
       <div class="dialog-buttons">
         <button id="code-copy" type="button" class="primary">文章をコピー</button>

@@ -2,18 +2,36 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>シフト作成</title>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <header style="max-width: 1200px">
-      <div class="admin-top">
-        <nav class="admin-nav"><a href="/admin">希望の一覧</a><a href="/shift" aria-current="page">シフト作成</a></nav>
-        <div id="user-bar" class="user-bar"></div>
+  <body class="has-tabbar">
+    <!-- 作成担当のメニュー（スマホでは下のタブバー、広い画面では上に浮かぶタブ） -->
+    <nav class="tabbar" aria-label="作成担当のメニュー">
+      <a href="/admin#list" data-tab="list">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/><path d="M9.5 6H20M9.5 12H20M9.5 18H20"/></svg>
+        <span>希望</span>
+      </a>
+      <a href="/shift" data-tab="shift" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14.5h2M12 14.5h2M8 17.5h2"/></svg>
+        <span>シフト作成</span>
+      </a>
+      <a href="/admin#staff" data-tab="staff">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.5 14.6c2.4-.3 4.4 1.2 5 4.4"/></svg>
+        <span>スタッフ</span>
+      </a>
+      <a href="/admin#settings" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+        <span>設定</span>
+      </a>
+    </nav>
+
+    <header class="wide-head">
+      <div class="head-row">
+        <h1>シフト作成</h1>
+        <span class="period-pill"><select id="period-select" aria-label="対象の月"></select></span>
       </div>
-      <h1>シフト作成</h1>
-      <p>みんなの希望をもとにシフトを組んで、公開する画面。希望そのものは書き換えない。</p>
     </header>
 
     <main class="wide">
@@ -22,67 +40,62 @@
 
       <div id="content" hidden>
         <section class="card">
-          <div class="row" style="flex-wrap: wrap">
-            <div style="min-width: 160px; flex: 0 0 auto">
-              <label for="period-select">対象の月</label>
-              <select id="period-select"></select>
-            </div>
-            <div id="status" class="shift-status"></div>
-            <button id="reload-button" type="button" style="flex: 0 0 auto">再読み込み</button>
+          <div id="status" class="shift-status"></div>
+          <div class="publish-row" style="margin-top: 12px">
+            <button id="more-button" type="button" style="min-height: 50px; border-radius: 12px; font-size: 17px; font-weight: 600">その他…</button>
+            <button id="publish-button" type="button" class="primary">公開する</button>
           </div>
-
-          <div class="shift-actions">
-            <button id="generate-button" type="button">希望から下書きを作成</button>
-            <button id="import-button" type="button">表を貼り付けて取りこむ</button>
-            <button id="pdf-button" type="button">シフトのPDF</button>
-            <button id="print-button" type="button">シフトを印刷</button>
-            <button id="wish-pdf-button" type="button">希望のPDF</button>
-            <span class="spacer"></span>
-            <label class="check-row">
-              <input id="notify-check" type="checkbox" checked />
-              <span>公開したらLINEで通知</span>
-            </label>
-            <button id="publish-button" type="button" class="publish">公開する</button>
-          </div>
+          <p id="publish-reason" class="publish-reason" hidden></p>
+          <label class="switch-row" style="margin-top: 12px; font-size: 15px">
+            <span>公開したらLINEでみんなに知らせる</span>
+            <input id="notify-check" type="checkbox" class="switch" checked />
+          </label>
           <div id="action-message" class="message"></div>
         </section>
 
         <div class="table-wrap">
           <table id="shift-grid" class="grid shift-grid"></table>
         </div>
-        <p class="hint legend">
-          左上の小さい印はその人の希望（○ / △）。
-          <span class="legend-box assigned"></span>入っている
-          <span class="legend-box outside"></span>希望が出ていない日に入れた
-          ／ 日付と人数の色：
-          <span class="legend-box good"></span>条件どおり
-          <span class="legend-box warn"></span>1人足りない・多い
-          <span class="legend-box ng"></span>2人以上足りない・多い
-          ／ 日付の＊はその日だけの設定あり、「休」は定休日<br />「削った」は、○を出したのに入れていない日の数（数字をタップすると日付が出る）。
-        </p>
+        <div class="legend">
+          <span><span class="legend-box assigned"></span>入っている</span>
+          <span><span class="legend-box outside"></span>希望が出ていない日</span>
+          <span>左上の○△は希望</span>
+          <span><span class="legend-box good"></span>条件どおり</span>
+          <span><span class="legend-box warn"></span>あと1人</span>
+          <span><span class="legend-box ng"></span>2人以上</span>
+        </div>
+        <p class="hint" style="margin: 6px 4px 0">マスを押すと入れる・外すができます。「削った」は○を出したのに入れていない日の数です（押すと日付）。</p>
 
-        <!-- 調整が必要なところの一覧 -->
-        <section id="issues-card" class="card issues-card" hidden>
-          <h2 id="issues-title">調整が必要なところ</h2>
-          <ul id="issues-list" class="issues-list"></ul>
-        </section>
+        <!-- 調整が必要なところ（原因ごとにまとめる） -->
+        <div id="issues-card" hidden>
+          <h2 id="issues-title" class="section-title">調整が必要なところ</h2>
+          <section class="card" style="padding-top: 0; padding-bottom: 0">
+            <div id="issues-list" class="issue-groups"></div>
+          </section>
+        </div>
       </div>
     </main>
 
     <!-- マスをタップしたときに開く小さい画面 -->
     <dialog id="cell-dialog" class="cell-dialog">
-      <h2 id="cell-title"></h2>
+      <h2 id="cell-title" class="dialog-focus" tabindex="-1" autofocus></h2>
       <p id="cell-pref" class="hint"></p>
-      <div class="row">
-        <input id="cell-start" type="time" aria-label="開始" />
-        <span class="sep">〜</span>
-        <input id="cell-end" type="time" aria-label="終了" />
+      <div class="cell-quick">
+        <div class="field-label">はじまり</div>
+        <div id="cell-start-chips" class="chips"></div>
+        <div class="field-label">おわり</div>
+        <div id="cell-end-chips" class="chips"></div>
       </div>
-      <p class="hint" style="margin-top: 6px">終わりが空欄ならラストまで。</p>
+      <div class="row" style="margin-top: 14px">
+        <input id="cell-start" type="time" aria-label="はじまり" />
+        <span class="sep">〜</span>
+        <input id="cell-end" type="time" aria-label="おわり" />
+      </div>
+      <p class="hint" style="margin-top: 6px">おわりが空欄ならラストまで。</p>
       <div class="dialog-buttons">
-        <button id="cell-save" type="button" class="primary">入れる</button>
-        <button id="cell-remove" type="button" class="danger-outline">外す</button>
         <button id="cell-cancel" type="button">やめる</button>
+        <button id="cell-remove" type="button" class="danger">外す</button>
+        <button id="cell-save" type="button" class="primary">入れる</button>
       </div>
       <div id="cell-message" class="message error"></div>
     </dialog>
@@ -100,16 +113,16 @@
     <dialog id="import-dialog" class="cell-dialog wish-dialog import-dialog">
       <h2 class="dialog-focus" tabindex="-1" autofocus>表を貼り付けて取りこむ</h2>
       <p class="hint">
-        Excel やスプレッドシートの表をコピーして、下に貼り付けてください。1行目に日付（1, 2, 3 …）、1列目に名前。
-        マスには「17」「17:30」「10-15」「17-L」のように時間を書きます（空欄・「休」「×」は休み、「○」は時間なし）。
+        Excelなどの表をコピーして貼り付けてください。1行目に日付、1列目に名前。
+        マスは「17」「出17」「17:30」「10-15」「17-L」など（空欄・「休」「×」は休み、「○」は時間なし）。
         名簿にない名前は、ヘルプとして追加します。
       </p>
       <textarea id="import-text" rows="9" placeholder="名前&#9;1&#9;2&#9;3&#10;山田&#9;17&#9;&#9;17-22"></textarea>
-      <button id="import-read" type="button" style="margin-top: 8px">読み取る</button>
+      <button id="import-read" type="button" class="secondary">読み取る</button>
       <div id="import-preview" class="import-preview"></div>
       <div class="dialog-buttons">
-        <button id="import-apply" type="button" class="primary" disabled>この内容で下書きを置きかえる</button>
         <button id="import-cancel" type="button">やめる</button>
+        <button id="import-apply" type="button" class="primary" disabled>下書きを置きかえる</button>
       </div>
       <div id="import-message" class="message error"></div>
     </dialog>

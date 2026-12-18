@@ -1,18 +1,26 @@
 // =========================================================
-// 作成担当用の一覧画面の動き
+// 作成担当の画面「希望の一覧」の動き
+//
+// 1つのページの中を、下のタブで3つに分けている（URLの # で切りかえる）
+//   #list     … 希望の一覧（提出の状況・希望の表・調整が必要な日・提出のお願い）
+//   #staff    … スタッフと管理者
+//   #settings … 定員などの設定・アカウント
+// シフト作成は別のページ（/shift）
 // =========================================================
 
 const $ = (id) => document.getElementById(id);
 const els = {
   content: $("content"),
+  pageTitle: $("page-title"),
+  periodWrap: $("period-wrap"),
   periodSelect: $("period-select"),
-  summary: $("summary"),
-  reloadButton: $("reload-button"),
+  stats: $("stats"),
   grid: $("grid"),
   staffName: $("staff-name"),
   staffAdd: $("staff-add"),
   staffHelp: $("staff-help"),
   staffMessage: $("staff-message"),
+  staffTitle: $("staff-title"),
   staffList: $("staff-list"),
   remindHint: $("remind-hint"),
   remindLog: $("remind-log"),
@@ -60,13 +68,29 @@ const els = {
   codeCopy: $("code-copy"),
   codeCopyResult: $("code-copy-result"),
   codeClose: $("code-close"),
+  // スタッフ1人の設定（下から出る画面）
+  staffDialog: $("staff-dialog"),
+  staffDialogTitle: $("staff-dialog-title"),
+  staffDialogLine: $("staff-dialog-line"),
+  staffGender: $("staff-gender"),
+  staffLevel: $("staff-level"),
+  staffKind: $("staff-kind"),
+  staffInvite: $("staff-invite"),
+  staffUnlink: $("staff-unlink"),
+  staffDeactivate: $("staff-deactivate"),
+  staffDelete: $("staff-delete"),
+  staffDialogClose: $("staff-dialog-close"),
+  staffDialogMessage: $("staff-dialog-message"),
 };
+
+// タブ（# のあと）とページの見出し
+const TABS = { list: "希望の一覧", staff: "スタッフ", settings: "設定" };
+let currentTab = "list";
 
 init();
 
 async function init() {
   els.periodSelect.addEventListener("change", load);
-  els.reloadButton.addEventListener("click", load);
   els.staffAdd.addEventListener("click", onAddStaff);
   els.remindButton.addEventListener("click", onRemindNow);
   els.rulesSave.addEventListener("click", onSaveRules);
@@ -109,6 +133,22 @@ async function init() {
   els.staffName.addEventListener("keydown", (e) => {
     if (e.key === "Enter") onAddStaff();
   });
+  els.staffList.addEventListener("click", (e) => {
+    if (e.target.closest(".drag-handle")) return;
+    const row = e.target.closest("li[data-id]");
+    if (row) openStaffDialog(Number(row.dataset.id));
+  });
+  setupStaffDialog();
+  for (const dialog of [els.noteDialog, els.codeDialog, els.staffDialog]) closeOnBackdrop(dialog);
+
+  // タブ（URLの # で切りかえる。戻るボタンでも前のタブに戻れる）
+  window.addEventListener("hashchange", showTabFromHash);
+  showTabFromHash();
+
+  // ほかの画面から戻ってきたら、最新の内容にする（設定を入力中のときは消さないように、一覧のタブだけ）
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && gridData && currentTab === "list" && !document.querySelector("dialog[open]")) load();
+  });
 
   // LINEでログインして、管理者だと確認できたら読み込む（admin-auth.js）
   await adminLogin(async () => {
@@ -119,37 +159,97 @@ async function init() {
   });
 }
 
+function showTabFromHash() {
+  const name = location.hash.slice(1);
+  currentTab = TABS[name] ? name : "list";
+  for (const panel of document.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== currentTab;
+  for (const link of document.querySelectorAll(".tabbar a")) {
+    if (link.dataset.tab === currentTab) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  els.pageTitle.textContent = TABS[currentTab];
+  document.title = TABS[currentTab];
+  els.periodWrap.hidden = currentTab === "staff"; // スタッフのタブは月に関係ない
+  window.scrollTo(0, 0);
+}
+
 function handleError(err) {
   if (err instanceof AuthError || err.status === 403) {
     handleAuthError(err); // 本人確認が切れた・管理者でなくなった（admin-auth.js）
   } else {
-    els.summary.textContent = err.message;
+    showToast(err.message, "error");
   }
 }
 
 // ---------------------------------------------------------
 // データを読み込んで表と名簿を描く
 // ---------------------------------------------------------
+let staffById = new Map(); // 名簿（id → 1人分）。スタッフの設定画面で使う
+
 async function load() {
   const period = els.periodSelect.value;
   try {
-    const data = await adminApi(`/api/admin/submissions?period=${period}`);
+    const [data, admins] = await Promise.all([
+      adminApi(`/api/admin/submissions?period=${period}`),
+      adminApi("/api/admin/admins"),
+    ]);
     drafts = new Set(data.drafts ?? []);
     const subs = new Map(data.submissions.map((s) => [s.staff_id, s]));
     // ヘルプの人は希望を出さないので、希望の一覧には出さない（出してくれた場合だけ出す）
     const wishStaff = data.staff.filter((p) => !p.is_help || subs.has(p.id));
     gridData = { period, staff: wishStaff, subs, rules: data.rules };
+    staffById = new Map(data.staff.map((p) => [p.id, p]));
     renderGrid(period, wishStaff, data.submissions, data.period_info, data.rules);
+    renderStats(period, wishStaff, data);
     renderRulesForm(data.rules);
     renderRequests(data.change_requests);
     renderReminders(data);
     loadLineQuota(); // 待たずに裏で読み込む（LINEに問い合わせるので少し時間がかかる）
     renderStaffList(data.staff);
-    renderAdmins((await adminApi("/api/admin/admins")).admins);
+    renderAdmins(admins.admins);
+    if (els.staffDialog.open) fillStaffDialog(); // 設定画面を開いたままなら、新しい内容で出し直す
   } catch (err) {
     handleError(err);
   }
 }
+
+// 一番上の大きい数字：提出の数・締切・未対応の申請・性別などが未設定の人
+function renderStats(period, staff, data) {
+  const submitted = staff.filter((p) => data.submissions.some((s) => s.staff_id === p.id)).length;
+  const draftCount = staff.filter((p) => drafts.has(p.id)).length;
+  const info = data.period_info;
+  const openRequests = data.change_requests.filter((r) => r.status === "open").length;
+  const unset = data.staff.filter((p) => !p.is_help && (!p.gender || !p.level)).length;
+
+  let deadlineNote = "締切済み";
+  if (info.open && info.deadline_at) {
+    const ms = new Date(info.deadline_at) - Date.now();
+    deadlineNote = ms < 86400000 ? "まもなく締切" : `あと${Math.floor(ms / 86400000)}日`;
+  }
+  const deadlineShort = info.deadline.replace(/(\d+)月(\d+)日/, "$1/$2");
+
+  // 押すと関係のある場所へ移る数字はボタン、そうでないものはただの枠
+  const stat = (label, value, note, { alert = false, action = "" } = {}) => {
+    const inner = `<span class="stat-label">${label}</span><span class="stat-value">${value}</span><span class="stat-note">${escapeHtml(note)}</span>`;
+    return action
+      ? `<button type="button" class="stat${alert ? " alert" : ""}" data-action="${action}">${inner}</button>`
+      : `<div class="stat${alert ? " alert" : ""}">${inner}</div>`;
+  };
+  els.stats.innerHTML =
+    stat("提出", `${submitted}<small> / ${staff.length}人</small>`, draftCount ? `入力中 ${draftCount}人` : formatPeriod(period), {
+      action: submitted < staff.length ? "remind" : "",
+    }) +
+    stat("締切", escapeHtml(deadlineShort.split(" ")[0]), deadlineNote, { alert: info.open && deadlineNote !== "締切済み" && /まもなく|あと[0-3]日/.test(deadlineNote) }) +
+    (openRequests ? stat("変更の申請", `${openRequests}<small>件</small>`, "未対応", { alert: true, action: "requests" }) : "") +
+    (unset ? stat("性別・レベル", `${unset}<small>人</small>`, "未設定", { alert: true, action: "staff" }) : "");
+}
+
+els.stats.addEventListener("click", (e) => {
+  const action = e.target.closest("[data-action]")?.dataset.action;
+  if (action === "remind") $("remind-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (action === "requests") els.requestsCard.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (action === "staff") location.hash = "#staff";
+});
 
 // 表の名前・備考をタップしたとき
 function onGridClick(e) {
@@ -163,7 +263,7 @@ function onGridClick(e) {
     );
     const onSaved = async (message) => {
       await load();
-      els.summary.textContent = `${message} ・ ${els.summary.textContent}`;
+      showToast(message);
     };
     openWishEditor(person, period, gridData.subs.get(person.id) ?? null, onSaved, closedDates);
     return;
@@ -214,7 +314,7 @@ function renderGrid(period, staff, submissions, periodInfo, rules) {
     }" title="希望を入力・修正">${escapeHtml(person.name)}</button></td>`;
     body += `<td>${GENDER_SHORT[person.gender] ?? "-"}</td>`;
     body += `<td class="${person.level === "veteran" ? "level-veteran" : ""}">${LEVEL_SHORT[person.level] ?? "-"}</td>`;
-    body += `<td>${sub ? weeklyText(sub) : drafts.has(person.id) ? "下書き中" : "未提出"}</td>`;
+    body += `<td>${sub ? weeklyText(sub) : drafts.has(person.id) ? "入力中" : "まだ"}</td>`;
     body += `<td>${sub ? escapeHtml(formatRange(sub.default_start, sub.default_end) || "-") : ""}</td>`;
     for (const date of dates) {
       const d = dayMap.get(date);
@@ -234,9 +334,7 @@ function renderGrid(period, staff, submissions, periodInfo, rules) {
       const mark = d.status === "ok" ? "○" : "△";
       // その日だけの時間がなければ、その人の基本の時間を出す（全員が同じ形で並ぶように）
       const time = shortRange(d.start_time || sub.default_start, d.end_time || sub.default_end);
-      body += `<td class="${d.status}">${mark}${
-        time ? `<span class="time">${escapeHtml(time)}</span>` : ""
-      }</td>`;
+      body += `<td class="${d.status}">${mark}${time ? `<span class="time">${escapeHtml(time)}</span>` : ""}</td>`;
     }
     // 備考は長いと表がくずれるので1行に省略し、タップで全文を出す
     body += sub?.note
@@ -244,9 +342,7 @@ function renderGrid(period, staff, submissions, periodInfo, rules) {
       : "<td class='note'></td>";
     // 更新日時（管理者が代わりに入力したものは「代理」と付ける）
     body += `<td>${sub ? escapeHtml(formatUpdated(sub.updated_at)) : ""}${
-      sub?.entered_by
-        ? `<span class="proxy-badge" title="代理入力：${escapeHtml(sub.entered_by)}">代理</span>`
-        : ""
+      sub?.entered_by ? `<span class="proxy-badge" title="代理入力：${escapeHtml(sub.entered_by)}">代理</span>` : ""
     }</td></tr>`;
   }
   body += "</tbody>";
@@ -255,8 +351,7 @@ function renderGrid(period, staff, submissions, periodInfo, rules) {
   const judged = Object.fromEntries(dates.map((date) => [date, judgeDay(date, count, rules)]));
 
   // ---- 見出し（調整が必要な日は色をつける。祝日は「祝」と表示） ----
-  let head =
-    "<thead><tr><th class='name'>名前</th><th>性別</th><th>レベル</th><th>週の希望</th><th>基本の時間</th>";
+  let head = "<thead><tr><th class='name'>名前</th><th>性別</th><th>レベル</th><th>週の希望</th><th>基本の時間</th>";
   for (const date of dates) head += dayHeaderCell(date, judged[date]);
   head += "<th>備考</th><th>更新</th></tr></thead>";
 
@@ -269,9 +364,7 @@ function renderGrid(period, staff, submissions, periodInfo, rules) {
       const level = judged[date].closed ? "closed" : ruleKey ? judged[date].checks[ruleKey] ?? "" : "";
       const target = ruleKey ? judged[date].targets[ruleKey] : null;
       const text = values[date] || (target != null ? "0" : "");
-      row += `<td class="${level}">${text}${
-        target != null ? `<span class="target">/${target}</span>` : ""
-      }</td>`;
+      row += `<td class="${level}">${text}${target != null ? `<span class="target">/${target}</span>` : ""}</td>`;
     }
     return row + "<td colspan='2'></td></tr>";
   };
@@ -287,32 +380,21 @@ function renderGrid(period, staff, submissions, periodInfo, rules) {
   foot += "</tfoot>";
 
   els.grid.innerHTML = head + body + foot;
-  renderIssues(dates, judged);
 
-  const deadline = periodInfo.open
-    ? `提出期限 ${periodInfo.deadline}まで`
-    : `提出期限 ${periodInfo.deadline}（締切済み）`;
-  const noGender = staff.filter((p) => !p.gender).length;
-  const noLevel = staff.filter((p) => !p.level).length;
-  els.summary.textContent =
-    `${formatPeriod(period)}：提出済み ${submittedCount} / ${staff.length}人 ・ ${deadline}` +
-    (noGender ? ` ・ 性別未設定 ${noGender}人` : "") +
-    (noLevel ? ` ・ レベル未設定 ${noLevel}人` : "");
+  // 調整が必要な日：まだ誰も出していないうちは全部の日が足りないだけなので出さない
+  if (submittedCount === 0) {
+    els.issuesCard.hidden = true;
+  } else {
+    renderIssues(dates, judged);
+  }
 }
 
-// 調整が必要な日を、原因ごとに色のついたラベルで一覧にする（スマホでも分かるように）
+// 調整が必要な日を、原因ごとにまとめて出す（rules.js の issueGroupsHtml）
 function renderIssues(dates, judged) {
-  const bad = dates.filter((d) => judged[d].items.length);
-  els.issuesCard.hidden = bad.length === 0;
-  els.issuesTitle.textContent = `調整が必要な日（${bad.length}日）`;
-  els.issuesList.innerHTML = bad
-    .map(
-      (d) =>
-        `<li><span class="issue-date">${formatDate(d)}${isHoliday(d) ? "祝" : ""}</span>${judged[d].items
-          .map((i) => `<span class="issue-chip ${i.level}">${escapeHtml(i.text)}</span>`)
-          .join("")}</li>`
-    )
-    .join("");
+  const { html, count } = issueGroupsHtml(dates, judged);
+  els.issuesCard.hidden = count === 0;
+  els.issuesTitle.textContent = "調整が必要な日";
+  els.issuesList.innerHTML = html;
 }
 
 // ---------------------------------------------------------
@@ -329,18 +411,19 @@ function renderRulesForm(rules) {
   currentRules = rules;
   els.ruleCapacity.innerHTML = CAPACITY_FIELDS.map(
     ([key, label]) =>
-      `<label class="${key === "0" || key === "holiday" ? "sun" : key === "6" ? "sat" : ""}">${label}<input type="number" min="0" max="99" inputmode="numeric" data-key="${key}" value="${
+      `<label class="${key === "0" || key === "holiday" ? "sun" : key === "6" ? "sat" : ""}">${label}<input type="number" min="0" max="99" inputmode="numeric" data-key="${key}" aria-label="${label}の定員" value="${
         rules.capacity?.[key] ?? ""
-      }" />人</label>`
+      }" /></label>`
   ).join("");
   els.ruleVeteran.value = rules.min_veteran ?? "";
   els.ruleMale.value = rules.min_male ?? "";
   els.ruleFemale.value = rules.min_female ?? "";
+  // 定休日の曜日：丸いボタン（押すと灰色になる）
   els.ruleClosed.innerHTML = WEEKDAYS.map(
     (w, i) =>
-      `<label class="check-row"><input type="checkbox" value="${i}" ${
+      `<label title="${w}曜日を定休日にする"><input type="checkbox" value="${i}" ${
         rules.closed_weekdays.includes(i) ? "checked" : ""
-      } />${w}</label>`
+      } /><span>${w}</span></label>`
   ).join("");
 
   renderMonthCap(rules);
@@ -518,17 +601,17 @@ async function onSaveRules() {
     closed_weekdays: closedWeekdays,
     date_overrides: dateOverrides,
   };
-  els.rulesSave.disabled = true;
-  try {
-    await adminApi("/api/admin/rules", { method: "POST", body });
-    await load();
-    setRulesMessage("保存しました", "success");
-  } catch (err) {
-    if (err instanceof AuthError) handleError(err);
-    else setRulesMessage(err.message, "error");
-  } finally {
-    els.rulesSave.disabled = false;
-  }
+  setRulesMessage("");
+  await withBusy(els.rulesSave, "保存しています…", async () => {
+    try {
+      await adminApi("/api/admin/rules", { method: "POST", body });
+      await load();
+      showToast("設定を保存しました");
+    } catch (err) {
+      if (err instanceof AuthError) handleError(err);
+      else setRulesMessage(err.message, "error");
+    }
+  });
 }
 
 function setRulesMessage(text, type = "") {
@@ -545,28 +628,28 @@ const REMIND_LABELS = { "3days": "自動（3日前）", "1day": "自動（前日
 let remindAvailable = false;
 
 function renderReminders(data) {
-  // ---- 送信記録 ----
+  // ---- 送った記録 ----
   els.remindLog.innerHTML = data.reminders.length
     ? data.reminders
         .map(
           (r) =>
-            `<li><span>${escapeHtml(formatUpdated(r.sent_at))}</span><span>${
-              REMIND_LABELS[r.kind] ?? r.kind
-            }</span><span>${r.recipients}人に送信</span></li>`
+            `<li><span>${escapeHtml(formatUpdated(r.sent_at))}</span><span>${REMIND_LABELS[r.kind] ?? r.kind}</span><span>${
+              r.recipients
+            }人</span></li>`
         )
         .join("")
     : "<li class='hint' style='margin:0'>この月はまだ送っていません</li>";
 
-  // ---- 未提出の人の一覧（チェックを付けて送る） ----
+  // ---- まだ出していない人の一覧（チェックを付けて送る） ----
   const submitted = new Set(data.submissions.map((s) => s.staff_id));
   // ヘルプの人には提出のお願いを送らない
   const unsubmitted = data.staff.filter((p) => !p.is_help && !submitted.has(p.id));
   remindAvailable = data.period_info.open && data.reminder_ready;
 
-  els.unsubmittedTitle.textContent = `未提出の人（${unsubmitted.length}人）`;
+  els.unsubmittedTitle.textContent = `まだの人（${unsubmitted.length}人）`;
   els.unsubmittedList.innerHTML = "";
   if (unsubmitted.length === 0) {
-    els.unsubmittedList.innerHTML = "<li class='hint' style='margin:0'>全員提出済みです</li>";
+    els.unsubmittedList.innerHTML = "<li class='hint' style='margin:0'>全員出しています</li>";
   }
   for (const person of unsubmitted) {
     const li = document.createElement("li");
@@ -579,13 +662,13 @@ function renderReminders(data) {
     box.disabled = !person.linked || !remindAvailable;
     box.addEventListener("change", updateRemindButton);
     const name = document.createElement("span");
-    name.textContent = person.name + (drafts.has(person.id) ? "（下書き中）" : "");
+    name.textContent = person.name + (drafts.has(person.id) ? "（入力中）" : "");
     label.append(box, name);
     if (!person.linked) {
       const note = document.createElement("span");
       note.className = "hint";
       note.style.margin = "0";
-      note.textContent = "（LINE未連携のため送れません）";
+      note.textContent = "LINE未連携";
       label.append(note);
     }
     li.append(label);
@@ -597,9 +680,9 @@ function renderReminders(data) {
   updateRemindButton();
 
   if (!data.reminder_ready) {
-    setRemindMessage("LINEで送るための設定（LINE_MESSAGING_TOKEN）がまだのため、送信できません", "error");
+    setRemindMessage("LINEで送る設定（LINE_MESSAGING_TOKEN）がまだのため、送れません", "error");
   } else if (!data.period_info.open) {
-    setRemindMessage("この月は締め切り済みです");
+    setRemindMessage("この月は締め切りました", "info");
   } else {
     setRemindMessage("");
   }
@@ -613,7 +696,7 @@ function checkableBoxes() {
 // チェックした人数に合わせてボタンの表示を変える
 function updateRemindButton() {
   const count = checkableBoxes().filter((b) => b.checked).length;
-  els.remindButton.textContent = count ? `選んだ${count}人に送る` : "選んだ人に送る";
+  els.remindButton.textContent = count ? `${count}人に送る` : "選んだ人に送る";
   els.remindButton.disabled = !remindAvailable || count === 0;
 }
 
@@ -623,22 +706,23 @@ async function onRemindNow() {
     .filter((b) => b.checked)
     .map((b) => Number(b.value));
   if (staffIds.length === 0) return;
-  if (!confirm(`選んだ${staffIds.length}人に、LINEで${formatPeriod(period)}分の提出のお願いを送ります。よろしいですか？`)) {
-    return;
-  }
-  els.remindButton.disabled = true;
-  try {
-    const res = await adminApi("/api/admin/remind", {
-      method: "POST",
-      body: { period, staff_ids: staffIds },
-    });
-    await load();
-    setRemindMessage(`${res.recipients}人に送りました`, "success");
-  } catch (err) {
-    if (err instanceof AuthError) handleError(err);
-    else setRemindMessage(err.message, "error");
-    updateRemindButton();
-  }
+  const ok = await showConfirm({
+    title: `${staffIds.length}人に送りますか？`,
+    message: `${formatPeriod(period)}分の提出のお願いを、LINEで送ります。`,
+    ok: "送る",
+  });
+  if (!ok) return;
+  await withBusy(els.remindButton, "送っています…", async () => {
+    try {
+      const res = await adminApi("/api/admin/remind", { method: "POST", body: { period, staff_ids: staffIds } });
+      await load();
+      showToast(`${res.recipients}人に送りました`);
+    } catch (err) {
+      if (err instanceof AuthError) handleError(err);
+      else setRemindMessage(err.message, "error");
+    }
+  });
+  updateRemindButton();
 }
 
 // 今月のLINEの送信数（無料プランは月200通まで）
@@ -656,7 +740,7 @@ async function loadLineQuota() {
     const limit = q.limit ? ` / ${q.limit}通` : "通";
     const left = q.limit ? q.limit - q.used : null;
     els.lineQuota.textContent =
-      `今月のLINE送信数：${q.used}${limit}` + (left !== null && left < 30 ? `（残り${left}通。足りなくなると送れなくなります）` : "");
+      `今月のLINE送信数：${q.used}${limit}。` + (left !== null && left < 30 ? `残り${left}通です。足りなくなると送れなくなります。` : "");
     els.lineQuota.classList.toggle("status-alert", left !== null && left < 30);
   } catch {
     els.lineQuota.textContent = "";
@@ -674,7 +758,7 @@ function setRemindMessage(text, type = "") {
 function renderRequests(requests) {
   const openCount = requests.filter((r) => r.status === "open").length;
   els.requestsCard.hidden = requests.length === 0;
-  els.requestsTitle.textContent = `変更の申請（未対応 ${openCount}件）`;
+  els.requestsTitle.textContent = openCount ? `変更の申請（未対応 ${openCount}件）` : "変更の申請";
   els.requestsList.innerHTML = "";
 
   for (const r of requests) {
@@ -692,7 +776,7 @@ function renderRequests(requests) {
     button.type = "button";
     button.textContent = done ? "未対応に戻す" : "対応済みにする";
     button.style.marginTop = "8px";
-    button.addEventListener("click", () => setRequestStatus(r.id, done ? "open" : "done"));
+    button.addEventListener("click", () => withBusy(button, "", () => setRequestStatus(r.id, done ? "open" : "done")));
     li.append(button);
     els.requestsList.append(li);
   }
@@ -700,10 +784,7 @@ function renderRequests(requests) {
 
 async function setRequestStatus(id, status) {
   try {
-    await adminApi("/api/admin/change-request/status", {
-      method: "POST",
-      body: { id, status },
-    });
+    await adminApi("/api/admin/change-request/status", { method: "POST", body: { id, status } });
     await load();
   } catch (err) {
     handleError(err);
@@ -711,104 +792,31 @@ async function setRequestStatus(id, status) {
 }
 
 // ---------------------------------------------------------
-// スタッフの登録・削除
+// スタッフの名簿（名前を押すと、その人の設定が下から出る）
 // ---------------------------------------------------------
 function renderStaffList(staff) {
-  els.staffList.innerHTML = "";
-  for (const person of staff) {
-    const li = document.createElement("li");
-    li.dataset.id = person.id;
-
-    // ドラッグするときにつかむところ
-    const handle = document.createElement("span");
-    handle.className = "drag-handle";
-    handle.textContent = "⋮⋮";
-    handle.title = "ドラッグして並び替え";
-    handle.hidden = typeof Sortable === "undefined"; // 部品が読み込めなかったときは出さない
-
-    // 名前と、どのLINEアカウントと結びついているか
-    const info = document.createElement("div");
-    const name = document.createElement("div");
-    name.textContent = person.name;
-    if (person.is_help) {
-      const badge = document.createElement("span");
-      badge.className = "help-badge";
-      badge.textContent = "ヘルプ";
-      name.append(" ", badge);
-    }
-    const line = document.createElement("div");
-    line.className = "hint";
-    line.style.margin = "0";
-    if (person.linked) {
-      line.textContent = `LINE連携済み：${person.line_name || "（表示名なし）"}`;
-    } else if (person.invite_expires_at) {
-      line.textContent = `招待中（${formatUpdated(person.invite_expires_at)}まで有効）`;
-    } else {
-      line.textContent = "LINE未連携";
-    }
-    info.append(name, line);
-
-    const buttons = document.createElement("div");
-    buttons.style.display = "flex";
-    buttons.style.gap = "6px";
-
-    // 性別（日ごとの男女の人数に使う。スタッフ側の画面には出ない）
-    const gender = document.createElement("select");
-    gender.className = "gender-select";
-    gender.setAttribute("aria-label", `${person.name} さんの性別`);
-    gender.innerHTML =
-      '<option value="">性別</option><option value="male">男性</option><option value="female">女性</option>';
-    gender.value = person.gender ?? "";
-    gender.addEventListener("change", () => onChangeGender(person, gender.value || null));
-    buttons.append(gender);
-
-    // レベル（ベテランが少ない日を見つけるため。スタッフ側の画面には出ない）
-    const level = document.createElement("select");
-    level.className = "gender-select";
-    level.setAttribute("aria-label", `${person.name} さんのレベル`);
-    level.innerHTML =
-      '<option value="">レベル</option><option value="new">新人</option><option value="regular">通常</option><option value="veteran">ベテラン</option>';
-    level.value = person.level ?? "";
-    level.addEventListener("change", () => onChangeLevel(person, level.value || null));
-    buttons.append(level);
-
-    // ヘルプ（ほかの店などから応援に来る人）かどうか。シフト表では通常の人の下に分けて出す
-    const kind = document.createElement("select");
-    kind.className = "gender-select";
-    kind.setAttribute("aria-label", `${person.name} さんの区分`);
-    kind.innerHTML = '<option value="0">通常</option><option value="1">ヘルプ</option>';
-    kind.value = person.is_help ? "1" : "0";
-    kind.addEventListener("change", () => onChangeHelp(person, kind.value === "1"));
-    buttons.append(kind);
-    if (person.linked) {
-      const unlink = document.createElement("button");
-      unlink.type = "button";
-      unlink.textContent = "連携を解除";
-      unlink.addEventListener("click", () => onUnlinkStaff(person));
-      buttons.append(unlink);
-    } else {
-      // まだLINE連携していない人には、招待コードを発行して本人に渡す
-      const invite = document.createElement("button");
-      invite.type = "button";
-      invite.textContent = person.invite_expires_at ? "招待コードを再発行" : "招待コード";
-      invite.addEventListener("click", () => onInviteStaff(person));
-      buttons.append(invite);
-    }
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "外す";
-    remove.addEventListener("click", () => onRemoveStaff(person));
-    buttons.append(remove);
-    const erase = document.createElement("button");
-    erase.type = "button";
-    erase.className = "danger-outline";
-    erase.textContent = "完全に削除";
-    erase.addEventListener("click", () => onDeleteStaff(person));
-    buttons.append(erase);
-
-    li.append(handle, info, buttons);
-    els.staffList.append(li);
-  }
+  els.staffTitle.textContent = `スタッフ（${staff.length}人）`;
+  els.staffList.innerHTML = staff
+    .map((person) => {
+      let line = "LINE未連携";
+      if (person.linked) line = `LINE：${person.line_name || "（表示名なし）"}`;
+      else if (person.invite_expires_at) line = `招待中（${formatUpdated(person.invite_expires_at)}まで）`;
+      const tags = [
+        person.is_help ? '<span class="help-badge">ヘルプ</span>' : "",
+        person.gender ? `<span class="tag">${GENDER_SHORT[person.gender]}</span>` : "",
+        person.level ? `<span class="tag">${LEVEL_SHORT[person.level]}</span>` : "",
+      ].join("");
+      const unset = !person.is_help && (!person.gender || !person.level);
+      return `<li class="tappable" data-id="${person.id}">
+        <span class="drag-handle" title="ドラッグして並び替え" ${typeof Sortable === "undefined" ? "hidden" : ""}>⋮⋮</span>
+        <span class="row-main">
+          <span class="row-title">${escapeHtml(person.name)}<span class="staff-tags">${tags}</span></span>
+          <span class="row-sub">${escapeHtml(line)}${unset ? "・性別かレベルが未設定" : ""}</span>
+        </span>
+        <span class="chevron" aria-hidden="true"></span>
+      </li>`;
+    })
+    .join("");
   setupSortable();
 }
 
@@ -828,36 +836,84 @@ function setupSortable() {
       const ids = [...els.staffList.children].map((li) => Number(li.dataset.id));
       try {
         await adminApi("/api/admin/staff/order", { method: "POST", body: { ids } });
-        setStaffMessage("並び順を保存しました", "success");
+        showToast("並び順を保存しました");
         await load(); // 一覧表も新しい順番で描き直す
       } catch (err) {
         if (err instanceof AuthError) handleError(err);
-        else setStaffMessage(err.message, "error");
+        else showToast(err.message, "error");
         await load(); // 保存できなかったら元の順番に戻す
       }
     },
   });
 }
 
-// 性別を保存して、一覧表の人数を数え直す
-async function onChangeGender(person, gender) {
-  try {
-    await adminApi("/api/admin/staff/gender", { method: "POST", body: { id: person.id, gender } });
-    await load();
-  } catch (err) {
-    if (err instanceof AuthError) handleError(err);
-    else setStaffMessage(err.message, "error");
-  }
+// ---------------------------------------------------------
+// スタッフ1人の設定（性別・レベル・区分・招待コード・外す・削除）
+// ---------------------------------------------------------
+let editingStaffId = null;
+
+function setupStaffDialog() {
+  els.staffDialogClose.addEventListener("click", () => els.staffDialog.close());
+  els.staffGender.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-value]");
+    if (b) saveStaffField("/api/admin/staff/gender", { gender: b.dataset.value || null }, "性別");
+  });
+  els.staffLevel.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-value]");
+    if (b) saveStaffField("/api/admin/staff/level", { level: b.dataset.value || null }, "レベル");
+  });
+  els.staffKind.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-value]");
+    if (b) saveStaffField("/api/admin/staff/help", { is_help: b.dataset.value === "1" }, "区分");
+  });
+  els.staffInvite.addEventListener("click", () => onInviteStaff(staffById.get(editingStaffId)));
+  els.staffUnlink.addEventListener("click", () => onUnlinkStaff(staffById.get(editingStaffId)));
+  els.staffDeactivate.addEventListener("click", () => onRemoveStaff(staffById.get(editingStaffId)));
+  els.staffDelete.addEventListener("click", () => onDeleteStaff(staffById.get(editingStaffId)));
 }
 
-// レベルを保存して、一覧表を数え直す
-async function onChangeLevel(person, level) {
+function openStaffDialog(id) {
+  if (!staffById.has(id)) return;
+  editingStaffId = id;
+  fillStaffDialog();
+  els.staffDialog.showModal();
+}
+
+// 今の内容をセグメント（選んでいるボタン）などに反映する
+function fillStaffDialog() {
+  const person = staffById.get(editingStaffId);
+  if (!person) {
+    els.staffDialog.close();
+    return;
+  }
+  els.staffDialogTitle.textContent = `${person.name} さん`;
+  let line = "LINE未連携";
+  if (person.linked) line = `LINE「${person.line_name || "表示名なし"}」と連携しています`;
+  else if (person.invite_expires_at) line = `招待コードを発行済み（${formatUpdated(person.invite_expires_at)}まで有効）`;
+  els.staffDialogLine.textContent = line;
+  const press = (group, value) => {
+    for (const b of group.querySelectorAll("[data-value]")) b.setAttribute("aria-pressed", String(b.dataset.value === value));
+  };
+  press(els.staffGender, person.gender ?? "");
+  press(els.staffLevel, person.level ?? "");
+  press(els.staffKind, person.is_help ? "1" : "0");
+  els.staffInvite.hidden = person.linked;
+  els.staffInvite.textContent = person.invite_expires_at ? "招待コードを発行し直す" : "招待コードを発行";
+  els.staffUnlink.hidden = !person.linked;
+  els.staffDialogMessage.textContent = "";
+}
+
+async function saveStaffField(path, body, label) {
+  const person = staffById.get(editingStaffId);
   try {
-    await adminApi("/api/admin/staff/level", { method: "POST", body: { id: person.id, level } });
+    await adminApi(path, { method: "POST", body: { id: person.id, ...body } });
     await load();
+    showToast(`${person.name} さんの${label}を保存しました`);
   } catch (err) {
-    if (err instanceof AuthError) handleError(err);
-    else setStaffMessage(err.message, "error");
+    if (err instanceof AuthError || err.status === 403) {
+      els.staffDialog.close();
+      handleError(err);
+    } else els.staffDialogMessage.textContent = err.message;
   }
 }
 
@@ -866,35 +922,43 @@ async function onChangeLevel(person, level) {
 //   コードはこの画面で1回だけ表示する（サーバーには元に戻せない形でしか保存していない）
 // ---------------------------------------------------------
 async function onInviteStaff(person) {
-  try {
-    const res = await adminApi("/api/admin/staff/invite", { method: "POST", body: { id: person.id } });
-    showCode(
-      `${person.name} さんの招待コード`,
-      res.code,
-      `シフト提出の招待コードです。\n${res.code}\n公式アカウントのメニューから「シフト提出」を開いて、このコードを入れてください（${res.days}日間有効・1回だけ使えます）。\nこのコードは他の人に見せないでください。`
-    );
-    await load();
-  } catch (err) {
-    if (err instanceof AuthError || err.status === 403) handleError(err);
-    else setStaffMessage(err.message, "error");
-  }
+  await withBusy(els.staffInvite, "発行しています…", async () => {
+    try {
+      const res = await adminApi("/api/admin/staff/invite", { method: "POST", body: { id: person.id } });
+      els.staffDialog.close();
+      showCode(
+        `${person.name} さんの招待コード`,
+        res.code,
+        `シフト提出の招待コードです。\n${res.code}\n公式アカウントのメニューから「シフト提出」を開いて、このコードを入れてください（${res.days}日間有効・1回だけ使えます）。\nこのコードは他の人に見せないでください。`
+      );
+      await load();
+    } catch (err) {
+      if (err instanceof AuthError || err.status === 403) handleError(err);
+      else els.staffDialogMessage.textContent = err.message;
+    }
+  });
 }
 
 async function onInviteAdmin() {
-  if (!confirm("管理者の招待コードを発行します。このコードを使った人は、全員の希望やシフトを見られる管理者になります。よろしいですか？")) {
-    return;
-  }
-  try {
-    const res = await adminApi("/api/admin/admins/invite", { method: "POST" });
-    showCode(
-      "管理者の招待コード",
-      res.code,
-      `シフトアプリの管理者の招待コードです。\n${res.code}\n${location.origin}/admin を開いてLINEでログインし、このコードを入れてください（${res.hours}時間有効・1回だけ使えます）。\nこのコードは他の人に見せないでください。`
-    );
-  } catch (err) {
-    if (err instanceof AuthError || err.status === 403) handleError(err);
-    else setAdminMessage(err.message, "error");
-  }
+  const ok = await showConfirm({
+    title: "管理者の招待コードを発行しますか？",
+    message: "このコードを使った人は、全員の希望やシフトを見られる管理者になります。",
+    ok: "発行する",
+  });
+  if (!ok) return;
+  await withBusy(els.adminInvite, "発行しています…", async () => {
+    try {
+      const res = await adminApi("/api/admin/admins/invite", { method: "POST" });
+      showCode(
+        "管理者の招待コード",
+        res.code,
+        `シフトアプリの管理者の招待コードです。\n${res.code}\n${location.origin}/admin を開いてLINEでログインし、このコードを入れてください（${res.hours}時間有効・1回だけ使えます）。\nこのコードは他の人に見せないでください。`
+      );
+    } catch (err) {
+      if (err instanceof AuthError || err.status === 403) handleError(err);
+      else setAdminMessage(err.message, "error");
+    }
+  });
 }
 
 function showCode(title, code, message) {
@@ -911,27 +975,32 @@ async function copyCodeMessage() {
     els.codeCopyResult.textContent = "コピーしました。本人にだけ、個別のトークで送ってください。";
   } catch {
     els.codeMessage.select(); // コピーできない環境では、文字を選んだ状態にする
-    els.codeCopyResult.textContent = "コピーできなかったので、選んだ状態にしました。長押しでコピーしてください。";
+    els.codeCopyResult.textContent = "コピーできなかったので、文字を選んだ状態にしました。長押しでコピーしてください。";
   }
 }
 
 // 1人分のデータを完全に削除する（名前をもう一度入力して確認）
 async function onDeleteStaff(person) {
-  const typed = prompt(
-    `${person.name} さんの名前・希望・シフト・申請をすべて削除します。元に戻せません。\n本当に削除する場合は、名前「${person.name}」を入力してください。`
-  );
+  const typed = await showConfirm({
+    title: "データを完全に削除しますか？",
+    message: `${person.name} さんの名前・希望・シフト・申請をすべて消します。元に戻せません。\n消す場合は「${person.name}」と入力してください。`,
+    ok: "削除",
+    danger: true,
+    input: { placeholder: person.name },
+  });
   if (typed === null) return;
   if (typed.trim() !== person.name) {
-    setStaffMessage("名前が一致しなかったので、削除しませんでした", "error");
+    els.staffDialogMessage.textContent = "名前が一致しなかったので、削除しませんでした";
     return;
   }
   try {
     await adminApi("/api/admin/staff/delete", { method: "POST", body: { id: person.id } });
-    setStaffMessage(`${person.name} さんのデータを削除しました`, "success");
+    els.staffDialog.close();
+    showToast(`${person.name} さんのデータを削除しました`);
     await load();
   } catch (err) {
     if (err instanceof AuthError || err.status === 403) handleError(err);
-    else setStaffMessage(err.message, "error");
+    else els.staffDialogMessage.textContent = err.message;
   }
 }
 
@@ -942,15 +1011,14 @@ function renderAdmins(admins) {
   els.adminList.innerHTML = "";
   for (const a of admins) {
     const li = document.createElement("li");
-    const info = document.createElement("div");
-    info.innerHTML = `<div>${escapeHtml(a.name)}${a.is_me ? "（あなた）" : ""}</div><div class="hint" style="margin:0">${escapeHtml(
-      formatUpdated(a.added_at)
-    )} に登録</div>`;
-    li.append(info);
+    li.innerHTML = `<span class="row-main"><span class="row-title">${escapeHtml(a.name)}${
+      a.is_me ? "（あなた）" : ""
+    }</span><span class="row-sub">${escapeHtml(formatUpdated(a.added_at))} に登録</span></span>`;
     if (!a.is_me) {
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "管理者から外す";
+      remove.className = "plain danger";
+      remove.textContent = "外す";
       remove.addEventListener("click", () => onRemoveAdmin(a));
       li.append(remove);
     }
@@ -959,10 +1027,16 @@ function renderAdmins(admins) {
 }
 
 async function onRemoveAdmin(a) {
-  if (!confirm(`${a.name} さんを管理者から外しますか？（この画面に入れなくなります）`)) return;
+  const ok = await showConfirm({
+    title: `${a.name} さんを管理者から外しますか？`,
+    message: "この画面に入れなくなります。",
+    ok: "外す",
+    danger: true,
+  });
+  if (!ok) return;
   try {
     await adminApi("/api/admin/admins/remove", { method: "POST", body: { line_user_id: a.line_user_id } });
-    setAdminMessage(`${a.name} さんを管理者から外しました`, "success");
+    showToast(`${a.name} さんを管理者から外しました`);
     await load();
   } catch (err) {
     if (err instanceof AuthError || err.status === 403) handleError(err);
@@ -977,20 +1051,20 @@ function setAdminMessage(text, type = "") {
 
 // 間違ったLINEアカウントと結びついたときに解除する
 async function onUnlinkStaff(person) {
-  if (
-    !confirm(
-      `${person.name} さんとLINE「${person.line_name || ""}」の連携を解除しますか？（解除したら、新しい招待コードを発行して本人に渡してください）`
-    )
-  ) {
-    return;
-  }
+  const ok = await showConfirm({
+    title: "LINEの連携を解除しますか？",
+    message: `${person.name} さんとLINE「${person.line_name || ""}」の連携を解除します。解除したら、新しい招待コードを本人に渡してください。`,
+    ok: "解除する",
+    danger: true,
+  });
+  if (!ok) return;
   try {
     await adminApi("/api/admin/staff/unlink", { method: "POST", body: { id: person.id } });
-    setStaffMessage(`${person.name} さんの連携を解除しました`, "success");
+    showToast(`${person.name} さんの連携を解除しました`);
     await load();
   } catch (err) {
     if (err instanceof AuthError) handleError(err);
-    else setStaffMessage(err.message, "error");
+    else els.staffDialogMessage.textContent = err.message;
   }
 }
 
@@ -998,44 +1072,37 @@ async function onAddStaff() {
   const name = els.staffName.value.trim();
   if (!name) return;
   const isHelp = els.staffHelp.checked;
-  els.staffAdd.disabled = true;
-  try {
-    await adminApi("/api/admin/staff", { method: "POST", body: { name, is_help: isHelp } });
-    els.staffName.value = "";
-    els.staffHelp.checked = false;
-    setStaffMessage(`${name} さんを${isHelp ? "ヘルプとして" : ""}追加しました`, "success");
-    await load();
-  } catch (err) {
-    if (err instanceof AuthError) handleError(err);
-    else setStaffMessage(err.message, "error");
-  } finally {
-    els.staffAdd.disabled = false;
-  }
-}
-
-async function onChangeHelp(person, isHelp) {
-  try {
-    await adminApi("/api/admin/staff/help", { method: "POST", body: { id: person.id, is_help: isHelp } });
-    setStaffMessage(`${person.name} さんを${isHelp ? "ヘルプ" : "通常"}にしました`, "success");
-    await load();
-  } catch (err) {
-    if (err instanceof AuthError) handleError(err);
-    else setStaffMessage(err.message, "error");
-  }
+  setStaffMessage("");
+  await withBusy(els.staffAdd, "", async () => {
+    try {
+      await adminApi("/api/admin/staff", { method: "POST", body: { name, is_help: isHelp } });
+      els.staffName.value = "";
+      els.staffHelp.checked = false;
+      showToast(`${name} さんを${isHelp ? "ヘルプとして" : ""}追加しました`);
+      await load();
+    } catch (err) {
+      if (err instanceof AuthError) handleError(err);
+      else setStaffMessage(err.message, "error");
+    }
+  });
 }
 
 async function onRemoveStaff(person) {
-  if (!confirm(`${person.name} さんを一覧から外しますか？（これまでの提出データは残ります）`)) return;
+  const ok = await showConfirm({
+    title: `${person.name} さんを一覧から外しますか？`,
+    message: "これまでの提出の記録は残ります。",
+    ok: "外す",
+    danger: true,
+  });
+  if (!ok) return;
   try {
-    await adminApi("/api/admin/staff/deactivate", {
-      method: "POST",
-      body: { id: person.id },
-    });
-    setStaffMessage(`${person.name} さんを外しました`, "success");
+    await adminApi("/api/admin/staff/deactivate", { method: "POST", body: { id: person.id } });
+    els.staffDialog.close();
+    showToast(`${person.name} さんを外しました`);
     await load();
   } catch (err) {
     if (err instanceof AuthError) handleError(err);
-    else setStaffMessage(err.message, "error");
+    else els.staffDialogMessage.textContent = err.message;
   }
 }
 

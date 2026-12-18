@@ -1,106 +1,333 @@
 /* =========================================================
    Shift_App 共通の見た目
+
+   iPhoneのアプリに近い見た目にするため、Appleの
+   「Human Interface Guidelines（HIG）」を参考にしている。
+     ・色        … iOSのシステムカラー（青・緑・赤・オレンジ…）と、ライト・ダークの背景色
+     ・文字の大きさ … iOSの標準の文字サイズ（大見出し34px・本文17px・注釈13px など）
+     ・部品        … グループ分けした一覧、セグメント（切りかえ）、スイッチ、
+                    下から出る画面（シート）、確認ダイアログ（アラート）、タブバー
+     ・押せる所    … 高さ44px以上（HIGの「指で押しやすい大きさ」）
+   ※ AppleのロゴやSF Symbols（Appleのアイコン）は使っていない
    ========================================================= */
 
-/* 色やサイズは最初にまとめて決めておく（あとで変えやすいように） */
+/* ---------- 色（iOSのシステムカラー） ---------- */
 :root {
-  --bg: #ffffff7e;
+  color-scheme: light dark;
+
+  --blue: #007aff;
+  --green: #34c759;
+  --red: #ff3b30;
+  --orange: #ff9500;
+  --yellow: #ffcc00;
+  --indigo: #5856d6;
+  --gray: #8e8e93;
+  --gray2: #aeaeb2;
+  --gray3: #c7c7cc;
+  --gray4: #d1d1d6;
+  --gray5: #e5e5ea;
+  --gray6: #f2f2f7;
+
+  /* 文字の色（濃い順） */
+  --label: #000000;
+  --label2: rgba(60, 60, 67, 0.6);
+  --label3: rgba(60, 60, 67, 0.3);
+  /* 区切り線 */
+  --sep: rgba(60, 60, 67, 0.29);
+  --sep-solid: #e0e0e5;
+  /* 背景（グループ分けした画面：外側がグレー、中の枠が白） */
+  --bg: #f2f2f7;
   --card: #ffffff;
-  --text: #1f2328;
-  --muted: #6b6f76;
-  --line: #e2e0db;
-  --accent: #2f6f5e;
+  --card2: #f2f2f7;
+  /* 入力欄・小さいボタンの塗り */
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill3: rgba(118, 118, 128, 0.12);
+  --fill4: rgba(116, 116, 128, 0.08);
+  /* 画面の下・上に出るバー（すりガラス） */
+  --bar: rgba(249, 249, 249, 0.86);
+
+  /* このアプリでの使い分け */
+  --tint: var(--blue); /* 押せるもの・選んでいるもの */
+  --text: var(--label);
+  --muted: var(--label2);
+  --line: var(--sep-solid); /* 表の線 */
+  --accent: var(--tint);
   --accent-text: #ffffff;
-  --ok: #2f8f5b;
-  --ok-bg: #e3f3ea;
-  --maybe: #b7791f;
-  --maybe-bg: #fdf1dc;
-  --sun: #c0392b;
-  --sat: #2c64b8;
-  --danger: #b42318;
+  --danger: var(--red);
+  --sun: #ff3b30;
+  --sat: #007aff;
+
+  /* ○（入れる）・△（相談できる） */
+  --ok: #248a3d;
+  --ok-bg: rgba(52, 199, 89, 0.16);
+  --maybe: #c93400;
+  --maybe-bg: rgba(255, 149, 0, 0.16);
+
+  /* 日付・人数の判定（条件どおり・あと1人・2人以上） */
+  --good-bg: rgba(52, 199, 89, 0.18);
+  --warn-bg: rgba(255, 204, 0, 0.3);
+  --ng-bg: rgba(255, 59, 48, 0.2);
+
+  --closed-bg: #e5e5ea; /* 定休日 */
+  --help-bg: rgba(88, 86, 214, 0.12); /* ヘルプの人 */
+  --help-text: #5856d6;
+
   --radius: 12px;
+  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", Meiryo, system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15171a;
-    --card: #1e2125;
-    --text: #e8e6e3;
-    --muted: #9a9ea5;
-    --line: #33373d;
-    --accent: #5fb39a;
-    --accent-text: #0f1a16;
-    --ok: #6fcf97;
-    --ok-bg: #1f3a2b;
-    --maybe: #f2c46d;
-    --maybe-bg: #3d321c;
-    --sun: #ef7d70;
-    --sat: #7fa8ee;
-    --danger: #f2877b;
+    --blue: #0a84ff;
+    --green: #30d158;
+    --red: #ff453a;
+    --orange: #ff9f0a;
+    --yellow: #ffd60a;
+    --indigo: #5e5ce6;
+    --gray2: #636366;
+    --gray3: #48484a;
+    --gray4: #3a3a3c;
+    --gray5: #2c2c2e;
+    --gray6: #1c1c1e;
+
+    --label: #ffffff;
+    --label2: rgba(235, 235, 245, 0.6);
+    --label3: rgba(235, 235, 245, 0.3);
+    --sep: rgba(84, 84, 88, 0.65);
+    --sep-solid: #38383a;
+    --bg: #000000;
+    --card: #1c1c1e;
+    --card2: #2c2c2e;
+    --fill: rgba(120, 120, 128, 0.36);
+    --fill3: rgba(118, 118, 128, 0.24);
+    --fill4: rgba(118, 118, 128, 0.18);
+    --bar: rgba(22, 22, 22, 0.86);
+
+    --sun: #ff453a;
+    --sat: #0a84ff;
+    --ok: #30d158;
+    --ok-bg: rgba(48, 209, 88, 0.2);
+    --maybe: #ff9f0a;
+    --maybe-bg: rgba(255, 159, 10, 0.2);
+    --good-bg: rgba(48, 209, 88, 0.22);
+    --warn-bg: rgba(255, 214, 10, 0.24);
+    --ng-bg: rgba(255, 69, 58, 0.3);
+    --closed-bg: #2c2c2e;
+    --help-bg: rgba(94, 92, 230, 0.24);
+    --help-text: #a5a3ff;
   }
 }
 
+/* ---------- 基本 ---------- */
 * {
   box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  line-height: 1.6;
+  font-family: var(--font);
+  font-size: 17px; /* iOSの本文の大きさ */
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+a {
+  color: var(--tint);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+}
+
+/* ---------- 画面の上（大きい見出し） ---------- */
 header {
-  padding: 20px 16px 8px;
   max-width: 720px;
   margin: 0 auto;
+  padding: 14px 16px 6px;
+}
+
+header.wide-head {
+  max-width: 1200px;
 }
 
 header h1 {
-  margin: 0;
-  font-size: 1.35rem;
+  margin: 2px 0 0;
+  font-size: 34px; /* iOSの「大きいタイトル」 */
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 header p {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 15px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
 }
 
 main {
   max-width: 720px;
   margin: 0 auto;
-  padding: 8px 16px 48px;
+  padding: 6px 16px 48px;
 }
 
 main.wide {
   max-width: 1200px;
 }
 
+/* ---------- グループ（白い角丸の枠）と、その上下の小さい文字 ---------- */
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 16px;
-  margin-bottom: 14px;
+  padding: 14px 16px;
+  margin-bottom: 22px;
 }
 
 .card h2 {
   margin: 0 0 10px;
-  font-size: 1rem;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* 枠の上の見出し（iOSの設定アプリのように、小さいグレーの文字） */
+.section-title {
+  margin: 22px 16px 7px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.section-title:first-child {
+  margin-top: 10px;
+}
+
+.section-title + .card,
+.section-title + .list {
+  margin-top: 0;
+}
+
+/* 枠の下の説明 */
+.section-foot {
+  margin: -16px 16px 22px;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .hint {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 13px;
   margin: 0 0 10px;
 }
 
+/* ---------- 一覧（iOSの設定アプリのような行） ---------- */
+.list {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  background: var(--card);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.list > li,
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 16px;
+}
+
+/* 行と行のあいだの線（左は少しあける） */
+.list > li + li::before,
+.list-row + .list-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  border-top: 0.5px solid var(--sep);
+}
+
+.list .row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.list .row-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list .row-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.list .row-value {
+  color: var(--muted);
+  text-align: right;
+}
+
+/* タップできる行（右に「›」） */
+.list .tappable {
+  cursor: pointer;
+}
+
+.list .tappable:active {
+  background: var(--fill);
+}
+
+.chevron::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  border-top: 2px solid var(--gray3);
+  border-right: 2px solid var(--gray3);
+  transform: rotate(45deg);
+}
+
+/* 一覧の中の、行全体がボタンになっているもの */
+.list button.row-button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+}
+
+/* ---------- 文字の入力 ---------- */
 label {
   display: block;
-  font-size: 0.9rem;
+  font-size: 15px;
   margin-bottom: 4px;
 }
 
@@ -116,17 +343,52 @@ select,
 input[type="text"],
 input[type="password"],
 input[type="time"],
+input[type="date"],
+input[type="number"],
 textarea {
   width: 100%;
+  min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
+  border: none;
+  border-radius: 10px;
+  background: var(--fill3);
+  color: var(--text);
+  font-size: 17px; /* 16px以上にしておくと、iPhoneで入力するときに画面が拡大されない */
+  outline: none;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 35%, transparent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--label3);
+}
+
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+
+/* 選択欄：右に小さい上下の矢印（iOSの「プルダウンボタン」のように） */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16'%3E%3Cpath d='M2 6l4-4 4 4M2 10l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
 }
 
 textarea {
-  min-height: 80px;
+  min-height: 88px;
   resize: vertical;
+  line-height: 1.5;
 }
 
 .row {
@@ -137,6 +399,7 @@ textarea {
 
 .row > * {
   flex: 1;
+  min-width: 0;
 }
 
 .row .sep {
@@ -144,39 +407,311 @@ textarea {
   color: var(--muted);
 }
 
+/* 月を選ぶ欄（見出しの下に置く、色つきの小さい選択欄） */
+.period-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.period-pill select {
+  width: auto;
+  min-height: 34px;
+  padding: 5px 30px 5px 12px;
+  border-radius: 999px;
+  background-color: var(--fill3);
+  color: var(--tint);
+  font-size: 15px;
+  font-weight: 600;
+  background-position: right 11px center;
+}
+
+/* ---------- ボタン ---------- */
+/* ふつうのボタン：うすいグレーの塗りに青い文字（iOSの「グレーのボタン」） */
 button {
   cursor: pointer;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--fill3);
+  color: var(--tint);
+  padding: 8px 14px;
+  min-height: 36px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  touch-action: manipulation;
+  transition: opacity 0.2s, transform 0.2s;
 }
 
+/* 押した瞬間にうすくなる（指を置いたらすぐ反応が分かるように） */
+button:active:not(:disabled) {
+  opacity: 0.55;
+  transition: none;
+}
+
+/* 一番大事なボタン：青い塗りに白い文字。1つの画面に1つだけ */
 button.primary {
   width: 100%;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  min-height: 50px;
+  background: var(--tint);
+  color: #ffffff;
+  font-size: 17px;
   font-weight: 600;
-  padding: 14px;
+  border-radius: 12px;
 }
 
+button.primary:active:not(:disabled) {
+  opacity: 0.8;
+  transform: scale(0.98);
+}
+
+/* 2番目に大事なボタン：うすい塗りに青い文字 */
 button.secondary {
   width: 100%;
+  min-height: 50px;
   margin-top: 10px;
-  padding: 12px;
-  background: transparent;
+  font-size: 17px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+
+/* 文字だけのボタン */
+button.plain {
+  background: none;
+  padding: 8px 4px;
+  min-height: 44px;
+}
+
+/* 消す・外すなど、元に戻せない操作 */
+button.danger-outline,
+button.danger {
+  color: var(--danger);
+}
+
+button.danger.filled {
+  background: var(--danger);
+  color: #ffffff;
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.35;
   cursor: default;
 }
 
+/* 保存中など：少し待つあいだ、ボタンの中に回る印を出す */
+button.busy {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+button.busy::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.5em;
+  vertical-align: -0.12em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 選択（チェック・スイッチ） ---------- */
+/* チェックボックスは、iOSのメールの選択のような丸いチェックにする */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--gray3);
+  background: transparent;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+  background: var(--tint);
+  border-color: var(--tint);
+}
+
+input[type="checkbox"]:checked::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* スイッチ（オン・オフ） */
+input[type="checkbox"].switch {
+  width: 51px;
+  height: 31px;
+  border: none;
+  border-radius: 999px;
+  background: var(--fill);
+  position: relative;
+  transition: background 0.2s;
+}
+
+input[type="checkbox"].switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06);
+  transform: none;
+  transition: left 0.2s;
+}
+
+input[type="checkbox"].switch:checked {
+  background: var(--green);
+}
+
+input[type="checkbox"].switch:checked::after {
+  left: 22px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* スイッチの行：左に文字、右にスイッチ */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+/* ---------- セグメント（2〜4つから1つを選ぶ。iOSのセグメントコントロール） ---------- */
+.segmented,
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin: 0 0 14px;
+  border-radius: 9px;
+  background: var(--fill3);
+}
+
+.segmented button,
+.tabs button {
+  flex: 1;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.segmented button[aria-pressed="true"],
+.segmented button[aria-selected="true"],
+.tabs button[aria-selected="true"] {
+  background: var(--card);
+  font-weight: 600;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  .segmented button[aria-pressed="true"],
+  .segmented button[aria-selected="true"],
+  .tabs button[aria-selected="true"] {
+    background: #636366;
+  }
+}
+
+/* ---------- 時間などを選ぶボタンの並び（チップ） ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--fill3);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--tint);
+  color: #ffffff;
+}
+
+/* ---------- 増やす・減らす（iOSのステッパー） ---------- */
+.stepper {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background: var(--fill3);
+  overflow: hidden;
+}
+
+.stepper button {
+  width: 47px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.stepper button + button {
+  border-left: 0.5px solid var(--sep);
+}
+
+/* ---------- メッセージ ---------- */
 .message {
   margin-top: 10px;
-  font-size: 0.9rem;
+  font-size: 15px;
   min-height: 1.4em;
+}
+
+.message:empty {
+  min-height: 0;
+  margin: 0;
 }
 
 .message.error {
@@ -187,70 +722,769 @@ button:disabled {
   color: var(--ok);
 }
 
-[hidden] {
-  display: none !important;
+.message.info {
+  color: var(--muted);
 }
 
 /* 一番上に出すお知らせ */
 .message.flash {
   margin: 0 0 14px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: var(--radius);
-  border: 1px solid currentColor;
   background: var(--card);
+  font-size: 15px;
 }
 
-/* 提出画面の「◯◯ さん」 */
-.me {
-  margin: 0 0 12px;
-  font-size: 1.05rem;
+.message.flash.info {
+  color: var(--text);
+}
+
+/* 画面の上からスッと出て消えるお知らせ（トースト） */
+.toast {
+  position: fixed;
+  z-index: 1000;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16), 0 0 0 0.5px var(--sep);
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -140%);
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.25s;
+  pointer-events: none;
+}
+
+.toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+.toast .toast-icon {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--green);
+  color: #ffffff;
+  font-size: 13px;
   font-weight: 700;
 }
 
-/* 締切の表示 */
-.deadline {
-  margin: 10px 0 0;
-  font-size: 0.9rem;
+.toast.error .toast-icon {
+  background: var(--red);
+}
+
+/* ---------- 小さい画面（ダイアログ）：スマホでは下から出るシート、広い画面では真ん中 ---------- */
+dialog {
+  color: var(--text);
+}
+
+.cell-dialog {
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  border: none;
+  border-radius: 14px 14px 0 0;
+  background: var(--card);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* シートの上の、つまみ（グラバー） */
+.cell-dialog::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: var(--gray3);
+}
+
+.cell-dialog[open] {
+  animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+.cell-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+@media (min-width: 700px) {
+  .cell-dialog {
+    margin: auto;
+    max-height: calc(100dvh - 48px);
+    border-radius: 14px;
+    padding: 18px 20px;
+  }
+
+  .cell-dialog::before {
+    display: none;
+  }
+
+  .cell-dialog[open] {
+    animation: pop-in 0.22s ease-out;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+
+.cell-dialog h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.cell-dialog .dialog-focus:focus {
+  outline: none;
+}
+
+.dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.dialog-buttons button {
+  flex: 1;
+  min-height: 50px;
+  font-size: 17px;
   font-weight: 600;
-  color: var(--accent);
+  border-radius: 12px;
+}
+
+.dialog-buttons button.primary {
+  width: auto;
+}
+
+/* ---------- 確認（iOSのアラート） ---------- */
+.ios-alert {
+  width: 270px;
+  max-width: calc(100vw - 48px);
+  padding: 0;
+  border: none;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+  text-align: center;
+  overflow: hidden;
+}
+
+.ios-alert[open] {
+  animation: pop-in 0.2s ease-out;
+}
+
+.ios-alert::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.ios-alert .alert-body {
+  padding: 19px 16px 15px;
+}
+
+.ios-alert h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ios-alert p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.ios-alert input {
+  margin-top: 12px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 15px;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 0 0 0.5px var(--sep);
+}
+
+.ios-alert .alert-buttons {
+  display: flex;
+  border-top: 0.5px solid var(--sep);
+}
+
+.ios-alert .alert-buttons button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.ios-alert .alert-buttons button + button {
+  border-left: 0.5px solid var(--sep);
+}
+
+.ios-alert .alert-buttons button.default {
+  font-weight: 600;
+}
+
+.ios-alert .alert-buttons button.destructive {
+  color: var(--red);
+}
+
+/* ---------- 下から出るメニュー（iOSのアクションシート） ---------- */
+.action-sheet {
+  width: min(520px, calc(100vw - 16px));
+  max-width: none;
+  margin: auto auto calc(env(safe-area-inset-bottom, 0px) + 8px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+}
+
+.action-sheet[open] {
+  animation: sheet-up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.action-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.action-sheet .sheet-group {
+  border-radius: 14px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+}
+
+.action-sheet .sheet-title {
+  padding: 14px 16px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  border-bottom: 0.5px solid var(--sep);
+}
+
+.action-sheet button {
+  display: block;
+  width: 100%;
+  min-height: 57px;
+  border-radius: 0;
+  background: none;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.action-sheet .sheet-group button + button {
+  border-top: 0.5px solid var(--sep);
+}
+
+.action-sheet button.destructive {
+  color: var(--red);
+}
+
+.action-sheet .sheet-cancel {
+  margin-top: 8px;
+  border-radius: 14px;
+  background: var(--card);
+  font-weight: 600;
+}
+
+/* ---------- 下のタブバー（作成担当の画面） ---------- */
+.tabbar {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-around;
+  padding: 6px 4px calc(env(safe-area-inset-bottom, 0px) + 4px);
+  background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--sep);
+}
+
+.tabbar a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 2px 0;
+  color: var(--gray);
+  text-decoration: none;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.tabbar a svg {
+  width: 26px;
+  height: 26px;
+}
+
+.tabbar a[aria-current="page"] {
+  color: var(--tint);
+}
+
+body.has-tabbar main {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+
+/* 広い画面（パソコン・iPad）では、上の真ん中に浮かぶタブにする（iPadOSのタブバーのように） */
+@media (min-width: 700px) {
+  .tabbar {
+    position: sticky;
+    top: 10px;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: max-content;
+    margin: 10px auto 0;
+    padding: 4px;
+    gap: 2px;
+    border: none;
+    border-radius: 999px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08), 0 0 0 0.5px var(--sep);
+  }
+
+  .tabbar a {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .tabbar a svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .tabbar a[aria-current="page"] {
+    background: var(--fill3);
+    color: var(--tint);
+  }
+
+  body.has-tabbar main {
+    padding-bottom: 48px;
+  }
+}
+
+/* ---------- 下に固定する送信のバー（スタッフの「希望を出す」） ---------- */
+.submit-bar {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--sep);
+}
+
+.submit-bar-inner {
+  max-width: 688px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.submit-bar .bar-info {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.submit-bar .bar-count {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.submit-bar button.primary {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 46%;
+}
+
+.submit-bar button.plain {
+  flex: 0 0 auto;
+}
+
+body.has-submit-bar main {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 110px);
+}
+
+/* ---------- スタッフの画面 ---------- */
+/* 「◯◯ さん」 */
+.me {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* 月と締切の行 */
+.period-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+
+.deadline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.deadline .left {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--fill3);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.deadline .left.soon {
+  background: rgba(255, 59, 48, 0.14);
+  color: var(--red);
 }
 
 .deadline.closed {
   color: var(--danger);
 }
 
-/* ---------- 完了画面 ---------- */
+/* ○△の見本 */
+.mark-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.mark-legend b {
+  font-weight: 700;
+}
+
+.mark-legend .ok {
+  color: var(--ok);
+}
+
+.mark-legend .maybe {
+  color: var(--maybe);
+}
+
+/* ---------- カレンダー ---------- */
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.calendar .head {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 曜日の見出しをタップできるとき（その曜日をまとめて○にする） */
+button.head {
+  min-height: 30px;
+  background: var(--fill4);
+}
+
+.calendar .head.sun,
+.calendar .day.sun .num {
+  color: var(--sun);
+}
+
+.calendar .head.sat,
+.calendar .day.sat .num {
+  color: var(--sat);
+}
+
+.calendar .day {
+  aspect-ratio: 1 / 1.05;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  border-radius: 10px;
+  background: var(--fill4);
+  color: var(--text);
+  font-weight: 400;
+  user-select: none;
+}
+
+.calendar .day .num {
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.calendar .day .mark {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  min-height: 16px;
+}
+
+.calendar .day.ok {
+  background: var(--ok-bg);
+  box-shadow: inset 0 0 0 1.5px var(--green);
+}
+
+.calendar .day.ok .mark {
+  color: var(--ok);
+}
+
+.calendar .day.maybe {
+  background: var(--maybe-bg);
+  box-shadow: inset 0 0 0 1.5px var(--orange);
+}
+
+.calendar .day.maybe .mark {
+  color: var(--maybe);
+}
+
+.calendar .day.closed {
+  background: var(--closed-bg);
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.calendar .day.closed .mark {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.calendar .day.today .num {
+  font-weight: 700;
+}
+
+/* カレンダーの下のボタン（先月と同じ曜日で入れる など） */
+.calendar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 選んだ日ごとの時間 */
+.day-times summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 17px;
+}
+
+.day-times summary::-webkit-details-marker {
+  display: none;
+}
+
+.day-times summary .row-value {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.day-times summary .row-value::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  border-top: 2px solid var(--gray3);
+  border-right: 2px solid var(--gray3);
+  transform: rotate(135deg) translate(-2px, 2px);
+  transition: transform 0.2s;
+}
+
+.day-times[open] summary .row-value::after {
+  transform: rotate(-45deg);
+}
+
+.day-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.day-list li {
+  padding: 8px 0;
+  border-top: 0.5px solid var(--sep);
+  font-size: 15px;
+}
+
+.day-list .day-label {
+  margin-bottom: 4px;
+}
+
+.day-list input[type="time"] {
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 16px;
+}
+
+.badge-ok {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.badge-maybe {
+  color: var(--maybe);
+  font-weight: 700;
+}
+
+/* 時間を選ぶ行（はじまり・おわり） */
+.time-field + .time-field {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--sep);
+}
+
+.time-field .field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.time-field .field-label .row-value {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.time-field input[type="time"] {
+  margin-top: 8px;
+  max-width: 200px;
+}
+
+/* 週の日数の行 */
+.stepper-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.stepper-row + .stepper-row {
+  border-top: 0.5px solid var(--sep);
+}
+
+.stepper-row .row-main {
+  flex: 1;
+}
+
+.stepper-row .row-value {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* ---------- 提出済み（完了）の画面 ---------- */
 .done-banner {
   display: flex;
-  gap: 14px;
+  flex-direction: column;
   align-items: center;
-  border-color: var(--ok);
+  text-align: center;
+  gap: 6px;
+  padding: 26px 16px 22px;
 }
 
 .done-banner h2 {
-  margin: 0;
-  font-size: 1.1rem;
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .done-icon {
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--ok);
-  color: var(--card);
-  font-size: 1.4rem;
+  background: var(--green);
+  color: #ffffff;
+  font-size: 34px;
   font-weight: 700;
+}
+
+.done-banner.just .done-icon {
+  animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
 }
 
 .summary {
   display: grid;
-  grid-template-columns: 6em 1fr;
-  gap: 6px 10px;
+  grid-template-columns: 6.5em 1fr;
+  gap: 8px 12px;
   margin: 0 0 12px;
-  font-size: 0.9rem;
+  font-size: 15px;
 }
 
 .summary dt {
@@ -267,28 +1501,68 @@ button:disabled {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--line);
 }
 
 .summary-days li {
   display: grid;
-  grid-template-columns: 6em 1.5em 1fr;
+  grid-template-columns: 6.5em 1.5em 1fr;
   gap: 6px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.9rem;
+  padding: 9px 0;
+  border-top: 0.5px solid var(--sep);
+  font-size: 15px;
+}
+
+.summary-days li:first-child {
+  border-top: none;
 }
 
 /* 「まだ公開されていません」などの1行だけのお知らせは、列に分けずに横いっぱいに書く */
 .summary-days li.empty {
   display: block;
+  color: var(--muted);
+}
+
+/* ---------- 次の出勤 ---------- */
+.next-shift {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.next-shift .next-date {
+  flex: 1;
+}
+
+.next-shift .next-label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.next-shift .next-day {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.next-shift .next-time {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--tint);
+}
+
+.next-shift .next-left {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--fill3);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 /* ---------- 変更の申請 ---------- */
-#my-requests {
-  margin-top: 14px;
-}
-
 .request-list {
   list-style: none;
   margin: 0;
@@ -297,7 +1571,7 @@ button:disabled {
 
 .request-list li {
   padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0.5px solid var(--sep);
 }
 
 .request-list li:last-child {
@@ -315,13 +1589,13 @@ button:disabled {
 .request-body {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 0.9rem;
+  font-size: 15px;
 }
 
 .status-open,
 .status-done {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
 }
@@ -336,122 +1610,19 @@ button:disabled {
   color: var(--ok);
 }
 
-/* ---------- カレンダー（提出画面） ---------- */
-.calendar {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-}
-
-.calendar .head {
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.calendar .head.sun,
-.calendar .day.sun .num {
-  color: var(--sun);
-}
-
-.calendar .head.sat,
-.calendar .day.sat .num {
-  color: var(--sat);
-}
-
-.calendar .day {
-  aspect-ratio: 1 / 1;
-  min-width: 0;
-  min-height: 38px; /* 44px だと幅の狭いスマホで土曜の列が画面からはみ出していた */
-  padding: 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  user-select: none;
-}
-
-.calendar .day .num {
-  font-size: 0.9rem;
-}
-
-.calendar .day .mark {
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1;
-  min-height: 1rem;
-}
-
-.calendar .day.ok {
-  background: var(--ok-bg);
-  border-color: var(--ok);
-}
-
-.calendar .day.ok .mark {
-  color: var(--ok);
-}
-
-.calendar .day.maybe {
-  background: var(--maybe-bg);
-  border-color: var(--maybe);
-}
-
-.calendar .day.maybe .mark {
-  color: var(--maybe);
-}
-
-/* 選んだ日の時間リスト */
-.day-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.day-list li {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.9rem;
-}
-
-.day-list .day-label {
-  margin-bottom: 4px;
-}
-
-.day-list li:last-child {
-  border-bottom: none;
-}
-
-.day-list input[type="time"] {
-  padding: 6px 8px;
-  min-width: 0;
-}
-
-.badge-ok {
-  color: var(--ok);
-  font-weight: 700;
-}
-
-.badge-maybe {
-  color: var(--maybe);
-  font-weight: 700;
-}
-
-/* ---------- 一覧表（作成担当用） ---------- */
+/* ---------- 表（作成担当の一覧・シフト作成、スタッフの全体のシフト） ---------- */
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
+  -webkit-overflow-scrolling: touch;
 }
 
 table.grid {
   /* separate（線をマスごとに持つ）にしておくと、横スクロールで固定した列の線が消えない */
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.8rem;
+  font-size: 13px;
   min-width: 100%;
 }
 
@@ -464,6 +1635,12 @@ table.grid td {
   white-space: nowrap;
   /* 行の高さを小数にしない（小数だと、固定した列の線がところどころ消える） */
   line-height: 18px;
+}
+
+table.grid thead th {
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--card);
 }
 
 table.grid th.name,
@@ -498,7 +1675,7 @@ table.grid td.maybe {
 table.grid td .time {
   display: block;
   font-weight: 400;
-  font-size: 0.7rem;
+  font-size: 11px;
 }
 
 table.grid tr.unsubmitted td {
@@ -507,6 +1684,19 @@ table.grid tr.unsubmitted td {
 
 table.grid tfoot td {
   font-weight: 600;
+}
+
+table.grid tfoot tr.sub-count td {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 表の下の「3/5」の「/5」（目標の人数）は小さく */
+table.grid tfoot .target {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 400;
 }
 
 /* 備考：長いと行が縦に伸びて表が見にくくなるので、1行に省略する（タップで全文） */
@@ -521,132 +1711,11 @@ table.grid td.note {
 
 table.grid td.note[data-note-staff] {
   cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
+  color: var(--tint);
 }
 
-.staff-list {
-  list-style: none;
-  padding: 0;
-  margin: 10px 0 0;
-}
-
-.staff-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.staff-list button {
-  padding: 4px 10px;
-  font-size: 0.8rem;
-}
-
-/* ---------- 提出のお願い（リマインド）の送信記録 ---------- */
-.remind-log {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-  font-size: 0.85rem;
-}
-
-.remind-log li {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-/* ---------- 未提出の人の一覧（チェックして送る） ---------- */
-.sub-title {
-  margin: 16px 0 6px;
-  font-size: 0.9rem;
-}
-
-.unsubmitted-list {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-}
-
-.unsubmitted-list li {
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.check-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.check-row input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-}
-
-/* ---------- 並び替え（ドラッグ） ---------- */
-.staff-list li {
-  gap: 10px;
-}
-
-.staff-list li > div:nth-child(2) {
-  flex: 1 1 9em; /* 名前の欄は狭くなりすぎないようにして、選択欄のほうを次の行に回す */
-  min-width: 9em;
-}
-
-.staff-list li > div:nth-child(3) {
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-
-.drag-handle {
-  cursor: grab;
-  color: var(--muted);
-  font-size: 1.1rem;
-  line-height: 1;
-  padding: 8px 4px;
-  touch-action: none; /* スマホで指で動かしたときに画面がスクロールしないように */
-  user-select: none;
-}
-
-/* ドラッグ中に元の場所に残る影 */
-.sortable-ghost {
-  opacity: 0.4;
-}
-
-/* ---------- 男女の人数・性別の選択 ---------- */
-table.grid tfoot tr.sub-count td {
-  font-weight: 400;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.gender-select {
-  width: auto;
-  padding: 4px 6px;
-  font-size: 0.8rem;
-}
-
-/* ---------- 毎日のルール（日付と人数の色分け） ---------- */
-:root {
-  --good-bg: #e0f2e5; /* 条件どおり */
-  --warn-bg: #fff1c2; /* 惜しい（あと1人など） */
-  --ng-bg: #fbd5d0; /* 2人以上足りない・多い */
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --good-bg: #1c3a27;
-    --warn-bg: #4a3d14;
-    --ng-bg: #5a2420;
-  }
+table.grid td.level-veteran {
+  font-weight: 700;
 }
 
 table.grid th.good,
@@ -664,24 +1733,79 @@ table.grid tfoot td.ng {
   background: var(--ng-bg);
 }
 
-table.grid td.level-veteran {
-  font-weight: 700;
+/* 定休日（グレー） */
+table.grid th.closed,
+table.grid td.closed,
+table.shift-grid td.cell.closed {
+  background: var(--closed-bg);
+  color: var(--muted);
 }
 
+/* 表の日付についている「＊」（その日だけの設定あり） */
+.special-mark {
+  font-size: 0.75em;
+  color: var(--tint);
+}
+
+/* 一覧表の名前（タップで希望を入力・修正） */
+.name-link {
+  min-height: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--tint);
+  cursor: pointer;
+  text-align: left;
+}
+
+/* シフト作成画面の名前の横の「備考」 */
+.note-badge {
+  min-height: 0;
+  padding: 0 6px;
+  margin-left: 4px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: var(--fill3);
+  color: var(--tint);
+  vertical-align: middle;
+}
+
+/* 管理者が代わりに入力した希望の印 */
+.proxy-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: var(--maybe-bg);
+  color: var(--maybe);
+  font-weight: 600;
+}
+
+/* 色の見本 */
 .legend {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px 12px;
   flex-wrap: wrap;
+  margin: 8px 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .legend-box {
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 3px;
-  border: 1px solid var(--line);
-  margin-left: 8px;
 }
 
 .legend-box.good {
@@ -696,101 +1820,348 @@ table.grid td.level-veteran {
   background: var(--ng-bg);
 }
 
-.rules-card summary {
+.legend-box.assigned {
+  background: var(--tint);
+}
+
+.legend-box.outside {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+/* ---------- 調整が必要なところ（原因ごとにまとめる） ---------- */
+.issue-groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.issue-group {
+  border-top: 0.5px solid var(--sep);
+}
+
+.issue-group:first-child {
+  border-top: none;
+}
+
+.issue-group summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 0;
   cursor: pointer;
   list-style: none;
 }
 
-.rules-card summary::-webkit-details-marker {
+.issue-group summary::-webkit-details-marker {
   display: none;
 }
 
-.rules-card summary h2 {
-  display: inline;
-  margin: 0;
+.issue-group summary .dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--yellow);
 }
 
-.rules-card summary::after {
-  content: " ▼";
-  font-size: 0.75rem;
+.issue-group summary .dot.ng {
+  background: var(--red);
+}
+
+.issue-group summary .row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.issue-group summary .row-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issue-group summary .row-value {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.issue-group summary .row-value::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  border-top: 2px solid var(--gray3);
+  border-right: 2px solid var(--gray3);
+  transform: rotate(135deg) translate(-2px, 2px);
+  transition: transform 0.2s;
+}
+
+.issue-group[open] summary .row-value::after {
+  transform: rotate(-45deg);
+}
+
+.issue-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 12px 20px;
+}
+
+.issue-chip {
+  font-size: 13px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+}
+
+.issue-chip.ng {
+  background: var(--ng-bg);
+}
+
+.issue-lines {
+  margin: 0;
+  padding: 0 0 12px 20px;
+  list-style: none;
+  font-size: 15px;
+}
+
+.issue-lines li {
+  padding: 3px 0;
+}
+
+.issue-lines .issue-who {
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+/* ---------- 大きい数字（提出 3/12人 など） ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0 0 22px;
+}
+
+.stat {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+  color: var(--text);
+  min-height: 0;
+  font-weight: 400;
+}
+
+.stat .stat-label {
+  display: block;
+  font-size: 13px;
   color: var(--muted);
 }
 
-.rules-card[open] summary::after {
-  content: " ▲";
+.stat .stat-value {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
+.stat .stat-value small {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stat .stat-note {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stat.alert .stat-value {
+  color: var(--orange);
+}
+
+/* ---------- 作成担当の画面の上の部分 ---------- */
+.head-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.head-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.user-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+}
+
+/* ---------- スタッフの名簿 ---------- */
+.staff-list {
+  list-style: none;
+  padding: 0;
+}
+
+.staff-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.staff-list .row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.drag-handle {
+  flex: 0 0 auto;
+  cursor: grab;
+  color: var(--gray2);
+  font-size: 18px;
+  line-height: 1;
+  padding: 10px 2px;
+  touch-action: none; /* スマホで指で動かしたときに画面がスクロールしないように */
+  user-select: none;
+}
+
+/* ドラッグ中に元の場所に残る影 */
+.sortable-ghost {
+  opacity: 0.4;
+}
+
+.staff-tags {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--fill3);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* 名簿の名前の横の「ヘルプ」 */
+.help-badge {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--help-bg);
+  color: var(--help-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+
+/* ---------- 提出のお願い（リマインド） ---------- */
+.remind-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+}
+
+.remind-log li {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-top: 0.5px solid var(--sep);
+}
+
+.remind-log li:first-child {
+  border-top: none;
+}
+
+.sub-title {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.unsubmitted-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.unsubmitted-list li {
+  padding: 6px 0;
+  border-top: 0.5px solid var(--sep);
+}
+
+.unsubmitted-list li:first-child {
+  border-top: none;
+}
+
+/* ---------- 定員などの設定 ---------- */
 .rules-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 8px 16px;
 }
 
-.rules-grid label {
+.rules-grid label,
+.capacity-grid label {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
+  font-size: 15px;
 }
 
-.rules-grid input[type="number"] {
-  width: 4.5em;
+.rules-grid input[type="number"],
+.capacity-grid input[type="number"] {
+  width: 4em;
+  min-height: 36px;
   padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
+  text-align: center;
 }
 
-.weekday-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
-
-.issues-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 0.9rem;
-}
-
-.issues-list li {
-  padding: 6px 8px;
-  border-radius: 8px;
-  margin-bottom: 4px;
-}
-
-
-.issue-date {
-  display: inline-block;
-  min-width: 6em;
-  font-weight: 700;
-}
-
-/* 名簿：選択欄やボタンが多いので、狭い画面では折り返す */
-.staff-list li {
-  flex-wrap: wrap;
-}
-
-/* 表の下の「3/5」の「/5」（目標の人数）は小さく */
-table.grid tfoot .target {
-  font-size: 0.65rem;
-  color: var(--muted);
-  font-weight: 400;
-}
-
-/* 定員の入力欄（月〜日・祝） */
+/* 曜日ごとの定員：曜日の下に数字の欄（スマホでは4つずつ2段） */
 .capacity-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 8px;
+}
+
+@media (min-width: 700px) {
+  .capacity-grid {
+    grid-template-columns: repeat(8, 1fr);
+  }
 }
 
 .capacity-grid label {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 4px;
-  margin: 0;
+  text-align: center;
+  font-weight: 600;
+}
+
+.capacity-grid input[type="number"] {
+  width: 100%;
 }
 
 .capacity-grid label.sun {
@@ -801,70 +2172,201 @@ table.grid tfoot .target {
   color: var(--sat);
 }
 
-.capacity-grid input[type="number"] {
-  width: 3.5em;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
+/* 定休日の曜日：丸いボタンを並べる（iOSの時計アプリの「繰り返し」のように） */
+.weekday-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-/* 調整が必要な日：原因ごとの色付きラベル */
-.issues-list li {
+.weekday-checks label {
+  margin: 0;
+  cursor: pointer;
+}
+
+.weekday-checks input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.weekday-checks span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--fill3);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.weekday-checks input:checked + span {
+  background: var(--gray);
+  color: #ffffff;
+}
+
+.weekday-checks input:focus-visible + span {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 35%, transparent);
+}
+
+/* 特定の日だけの最低人数 */
+.date-rules {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+
+.date-rules li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 0.5px solid var(--sep);
+}
+
+.date-rules li:first-child {
+  border-top: none;
+}
+
+.date-rules label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.date-rules input[type="date"] {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.date-rules input[type="number"] {
+  width: 3.4em;
+  min-height: 36px;
+  padding: 6px 4px;
+  text-align: center;
+}
+
+.date-rules .date-rule-remove {
+  margin-left: auto;
+}
+
+/* 日ごとの定員（カレンダーに数字を入れる） */
+.month-cap-paste {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.month-cap-paste input {
+  flex: 1;
+  min-width: 0;
+}
+
+.month-cap-paste button {
+  flex: 0 0 auto;
+}
+
+.month-cap {
+  gap: 4px;
+  margin-bottom: 4px;
+  max-width: 420px;
+}
+
+.month-cap .day {
+  aspect-ratio: auto;
+  min-height: 0;
+  padding: 3px 2px 5px;
+  gap: 2px;
+  background: var(--fill4);
+}
+
+.month-cap .day .num {
+  font-size: 12px;
+}
+
+.month-cap .day input {
+  width: 100%;
+  max-width: 3em;
+  min-height: 30px;
+  padding: 3px 0;
+  border-radius: 6px;
+  background: var(--card);
+  text-align: center;
+  font-size: 16px;
+  -moz-appearance: textfield;
+}
+
+.month-cap .day input::-webkit-outer-spin-button,
+.month-cap .day input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
   margin: 0;
 }
 
-.issue-chip {
-  font-size: 0.8rem;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.issue-chip.warn {
-  background: var(--warn-bg);
-}
-
-.issue-chip.ng {
-  background: var(--ng-bg);
-}
-
-/* =========================================================
-   シフト作成画面
-   ========================================================= */
-
-/* 作成担当用の2つの画面を行き来するリンク */
-.admin-nav {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.admin-nav a {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--text);
-  text-decoration: none;
-  font-size: 0.85rem;
-}
-
-.admin-nav a[aria-current="page"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-
-.shift-status {
-  font-size: 0.85rem;
+.month-cap .day input::placeholder {
   color: var(--muted);
+  opacity: 0.6;
+}
+
+/* いつもと違う人数を入れた日 */
+.month-cap .day.changed {
+  box-shadow: inset 0 0 0 1.5px var(--tint);
+}
+
+/* 0（お店の休み）の日 */
+.month-cap .day.closed {
+  background: var(--closed-bg);
+  opacity: 1;
+  cursor: default;
+}
+
+.month-cap .day.closed input {
+  color: var(--muted);
+}
+
+/* ---------- シフト作成画面 ---------- */
+.shift-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: var(--fill3);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.status-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gray);
+}
+
+.status-pill.published .dot {
+  background: var(--green);
+}
+
+.status-pill.changed {
+  background: rgba(255, 149, 0, 0.16);
+  color: var(--maybe);
+}
+
+.status-pill.changed .dot {
+  background: var(--orange);
 }
 
 .shift-status .status-alert {
@@ -877,18 +2379,34 @@ table.grid tfoot .target {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  margin-top: 14px;
 }
 
 .shift-actions .spacer {
   flex: 1;
 }
 
-button.publish {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
+.publish-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.publish-row button.primary {
+  width: auto;
+  flex: 1 1 200px;
+}
+
+@media (min-width: 700px) {
+  .publish-row button.primary {
+    flex: 0 1 320px;
+  }
+}
+
+.publish-reason {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 /* 表のマス */
@@ -901,9 +2419,11 @@ table.shift-grid td.cell {
   vertical-align: middle;
 }
 
-table.shift-grid td.cell:hover {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+@media (hover: hover) {
+  table.shift-grid td.cell:hover {
+    outline: 2px solid var(--tint);
+    outline-offset: -2px;
+  }
 }
 
 /* 希望（○△）は左上に小さく */
@@ -911,7 +2431,7 @@ table.shift-grid td.cell .pref {
   position: absolute;
   top: 1px;
   left: 3px;
-  font-size: 0.6rem;
+  font-size: 10px;
   font-weight: 700;
 }
 
@@ -925,21 +2445,23 @@ table.shift-grid td.pref-maybe .pref {
 
 /* 希望が出ていない日はうすく斜線 */
 table.shift-grid td.pref-none {
-  background: repeating-linear-gradient(
-    135deg,
-    transparent 0 6px,
-    var(--line) 6px 7px
-  );
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px);
 }
 
 /* 入っているマス */
 table.shift-grid td.assigned {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--tint);
+  color: #ffffff;
 }
 
 table.shift-grid td.assigned .pref {
-  color: var(--accent-text);
+  color: #ffffff;
+}
+
+/* 定休日なのに入っているマス（あとから定休日にした日など）は、入っている色のまま */
+table.shift-grid td.cell.closed.assigned {
+  background: var(--tint);
+  color: #ffffff;
 }
 
 table.shift-grid td.outside {
@@ -949,7 +2471,7 @@ table.shift-grid td.outside {
 
 table.shift-grid .shift-time {
   display: block;
-  font-size: 0.7rem;
+  font-size: 11px;
   font-weight: 600;
   margin-top: 6px;
 }
@@ -957,103 +2479,67 @@ table.shift-grid .shift-time {
 /* 入れていない日（削った日・△の日）の希望の時間：グレーで小さく */
 table.shift-grid .wish-time {
   display: block;
-  font-size: 0.7rem;
+  font-size: 11px;
   margin-top: 6px;
   color: var(--muted);
 }
 
-.legend-box.assigned {
-  background: var(--accent);
+/* シフト作成画面の「削った」（○なのに入れていない日の数） */
+table.grid td.cut-count[data-cut-staff] {
+  cursor: pointer;
 }
 
-.legend-box.outside {
-  background: transparent;
-  border: 2px solid var(--danger);
+table.grid td.cut-count.has-cut {
+  color: var(--maybe);
+  font-weight: 700;
 }
 
-/* マスを編集する小さい画面 */
-.cell-dialog {
-  width: min(420px, calc(100vw - 32px));
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+/* シフト作成画面：横にスクロールしても見える左の列（場所は shift.js の pinLeftColumns で決める） */
+table.grid .pinned {
+  position: sticky;
+  z-index: 2;
   background: var(--card);
-  color: var(--text);
-  padding: 18px;
 }
 
-.cell-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.35);
+table.grid .pinned-last {
+  box-shadow: inset -2px 0 0 var(--line);
 }
 
-.cell-dialog h2 {
-  margin: 0 0 6px;
-  font-size: 1.05rem;
+/* マスの時間をすぐ選べるボタン */
+.cell-quick {
+  margin: 12px 0 0;
 }
 
-.dialog-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.dialog-buttons button.primary {
-  width: auto;
-  flex: 1;
-  padding: 10px 14px;
-}
-
-button.danger-outline {
-  color: var(--danger);
-  border-color: var(--danger);
-}
-
-/* =========================================================
-   スタッフ側：「希望を出す」「シフトを見る」のタブ
-   ========================================================= */
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 14px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--card);
-  border: 1px solid var(--line);
-}
-
-.tabs button {
-  flex: 1;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  padding: 10px;
-  font-weight: 600;
+.cell-quick .field-label {
+  margin: 10px 0 6px;
+  font-size: 13px;
   color: var(--muted);
 }
 
-.tabs button[aria-selected="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-/* みんなのシフト表 */
+/* ---------- スタッフの「全体のシフト」 ---------- */
 table.view-grid td.on {
   background: var(--ok-bg);
   color: var(--ok);
-  font-size: 0.7rem;
+  font-size: 11px;
   font-weight: 600;
 }
 
+/* 自分の行 */
 table.view-grid tr.me-row td {
-  background: var(--maybe-bg);
+  background: color-mix(in srgb, var(--tint) 9%, var(--card));
+}
+
+table.view-grid tr.me-row td.name {
+  color: var(--tint);
+  font-weight: 700;
 }
 
 table.view-grid tr.me-row td.on {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--tint);
+  color: #ffffff;
 }
 
-/* ---- スタッフの「シフトを見る」の見出し：「全体のシフト（12月）　12/3 18:40 更新」 ---- */
+/* 「全体のシフト（12月）　12/3 18:40 更新」 */
 .shift-title {
   display: flex;
   align-items: baseline;
@@ -1064,12 +2550,12 @@ table.view-grid tr.me-row td.on {
 .shift-title .shift-updated {
   margin-left: auto;
   padding-left: 8px;
-  font-size: 0.75rem;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted);
 }
 
-/* ---- スタッフの「全体のシフト」：どの日の列も同じ幅・同じ高さ（横にスクロール） ---- */
+/* どの日の列も同じ幅・同じ高さ（横にスクロール） */
 table.month-grid {
   table-layout: fixed;
   width: max-content;
@@ -1084,20 +2570,20 @@ table.month-grid td:not(.name) {
 
 table.month-grid th.name,
 table.month-grid td.name {
-  width: 4.6em;
-  max-width: 4.6em;
+  width: 4.8em;
+  max-width: 4.8em;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 table.month-grid td {
-  height: 40px;
+  height: 42px;
   padding: 0;
 }
 
 table.month-grid td.on {
   position: relative; /* 終わりの時間を、マスの下のはしに置くため */
-  font-size: 0.9rem;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -1107,112 +2593,74 @@ table.month-grid .v-end {
   left: 0;
   right: 0;
   bottom: 1px;
-  font-size: 0.55rem;
+  font-size: 9px;
   font-weight: 400;
   line-height: 1;
-  opacity: 0.45;
+  opacity: 0.5;
 }
 
 /* 今日の日付 */
 table.month-grid th.today {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--red);
+  color: #ffffff;
 }
 
 table.month-grid td.today {
-  box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent);
+  box-shadow: inset 2px 0 0 var(--red), inset -2px 0 0 var(--red);
 }
 
-/* =========================================================
-   ログイン・招待コード
-   ========================================================= */
-.admin-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
+/* ヘルプの「区切り」の行 */
+table.grid tr.help-sep td {
+  height: auto;
+  padding: 3px 6px;
+  background: var(--help-bg);
+  color: var(--help-text);
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.admin-top .admin-nav {
-  margin-bottom: 0;
-}
-
-.user-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.user-bar button {
-  padding: 4px 10px;
-  font-size: 0.8rem;
-}
-
+/* ---------- ログイン・招待コード ---------- */
 .code-value {
   margin: 8px 0;
-  font-size: 1.8rem;
+  font-size: 30px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-align: center;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 .cell-dialog textarea {
   min-height: 110px;
-  font-size: 0.85rem;
-}
-
-/* スタッフの初回登録：個人情報の扱いのお知らせ */
-.privacy-notice {
-  font-size: 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin: 10px 0;
-  background: var(--bg);
-}
-
-.privacy-notice dl {
-  display: grid;
-  grid-template-columns: 6.5em 1fr;
-  gap: 4px 8px;
-  margin: 0;
-}
-
-.privacy-notice dt {
-  color: var(--muted);
-}
-
-.privacy-notice dd {
-  margin: 0;
+  font-size: 15px;
 }
 
 .code-input {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 1.2rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 20px !important;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-/* 個人情報の取り扱い（文章が長いので、枠の中でスクロールさせる） */
+/* スタッフの初回登録：個人情報の扱い（文章が長いので、枠の中でスクロールさせる） */
 .privacy-notice {
   max-height: 320px;
   overflow-y: auto;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--fill4);
+  font-size: 13px;
   line-height: 1.7;
 }
 
 .privacy-notice h3 {
   margin: 0 0 8px;
-  font-size: 0.95rem;
+  font-size: 15px;
 }
 
 .privacy-notice h4 {
   margin: 14px 0 4px;
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 .privacy-notice p {
@@ -1228,12 +2676,7 @@ table.month-grid td.today {
   margin-top: 14px;
   text-align: right;
   color: var(--muted);
-  font-size: 0.8rem;
-}
-
-/* お知らせ（成功・エラー以外の、ふつうの案内） */
-.message.info {
-  color: var(--sat);
+  font-size: 12px;
 }
 
 .hint.status-alert {
@@ -1241,194 +2684,62 @@ table.month-grid td.today {
   font-weight: 600;
 }
 
-/* =========================================================
-   備考の全文・希望の代理入力
-   ========================================================= */
+/* 備考の全文 */
 .note-full {
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.7;
 }
 
-/* 一覧表の名前（タップで希望を入力・修正） */
-.name-link {
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: var(--accent);
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: pointer;
-  text-align: left;
-}
-
-/* シフト作成画面の名前の横の「備考」 */
-.note-badge {
-  padding: 0 6px;
-  margin-left: 4px;
-  font-size: 0.65rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--muted);
-  vertical-align: middle;
-}
-
-/* 管理者が代わりに入力した希望の印 */
-.proxy-badge {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 6px;
-  font-size: 0.65rem;
-  border-radius: 999px;
-  background: var(--maybe-bg);
-  color: var(--maybe);
-  font-weight: 700;
-}
-
-/* 代理入力の画面は内容が多いので、縦に長くなったらスクロール */
-.wish-dialog {
-  width: min(460px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-}
-
+/* 代理入力の画面 */
 .wish-dialog .sub-title {
-  margin-top: 14px;
-}
-
-/* スマホの幅でもカレンダーが画面からはみ出さないように少し小さくする */
-.wish-dialog .calendar {
-  gap: 4px;
+  margin-top: 16px;
 }
 
 .wish-dialog .calendar .day {
-  min-width: 0;
-  min-height: 36px;
+  min-height: 40px;
 }
 
-.wish-dialog .dialog-focus:focus {
-  outline: none;
+/* ---------- 表を貼り付けて取りこむ画面 ---------- */
+.import-dialog textarea {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  white-space: pre;
 }
 
-/* ---------- 特定の日だけの設定（定員人数の設定の中） ---------- */
-.date-rules {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 8px;
-  display: grid;
-  gap: 8px;
+.import-preview {
+  margin-top: 10px;
+  font-size: 15px;
 }
 
-.date-rules li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  margin: 0;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+.import-list {
+  margin: 6px 0;
+  padding-left: 1.2em;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
-.date-rules label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  font-size: 0.85rem;
+.import-list li.import-error {
+  color: var(--danger);
 }
 
-.date-rules input[type="date"],
-.date-rules input[type="number"] {
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
+.import-list li.import-new {
+  color: var(--help-text);
+  font-weight: 600;
 }
 
-.date-rules input[type="number"] {
-  width: 3.5em;
-}
-
-.date-rules .date-rule-remove {
-  margin-left: auto;
-  padding: 4px 12px;
-  font-size: 0.8rem;
-}
-
-/* 表の日付についている「＊」（その日だけの設定あり） */
-.special-mark {
-  font-size: 0.75em;
-  color: var(--accent);
-}
-
-/* ---------- 定休日（グレー） ---------- */
-:root {
-  --closed-bg: #e9e9e9;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --closed-bg: #2e2e2e;
-  }
-}
-
-table.grid th.closed,
-table.grid td.closed,
-table.shift-grid td.cell.closed {
-  background: var(--closed-bg);
-  color: var(--muted);
-}
-
-/* 定休日なのに入っているマス（あとから定休日にした日など）は、入っている色のまま */
-table.shift-grid td.cell.closed.assigned {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.calendar .day.closed {
-  background: var(--closed-bg);
-  color: var(--muted);
-  border-style: dashed;
-  cursor: not-allowed;
-}
-
-.calendar .day.closed .mark {
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
-/* シフト作成画面の「削った」（○なのに入れていない日の数） */
-table.grid td.cut-count[data-cut-staff] {
-  cursor: pointer;
-}
-
-table.grid td.cut-count.has-cut {
-  color: var(--maybe);
-  font-weight: 700;
-  text-decoration: underline dotted;
-}
-
-/* シフト作成画面：横にスクロールしても見える左の列（場所は shift.js の pinLeftColumns で決める） */
-table.grid .pinned {
-  position: sticky;
-  z-index: 2;
-  background: var(--card);
-}
-
-table.grid .pinned-last {
-  box-shadow: inset -2px 0 0 var(--line);
-}
-
-/* ---------- 印刷・PDF（シフト作成画面の「印刷」「PDFをダウンロード」） ---------- */
+/* =========================================================
+   印刷・PDF（シフト作成画面の「印刷」「PDF」）
+   ※ 紙に出すものなので、画面の色（ライト・ダーク）とは関係なく白地に黒で作る
+   ========================================================= */
 /* A4横のシフト表。画面には出さず、印刷するときと、PDFを作るとき（.capturing）だけ出す */
 .print-sheet {
   display: none;
   background: #fff;
   color: #000;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
   font-size: 7.5pt;
+  line-height: 1.3;
   /* 背景の色も印刷する（入っている日・定休日の色） */
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -1583,6 +2894,15 @@ table.grid .pinned-last {
   page-break-inside: avoid;
 }
 
+/* 印刷・PDFの「ヘルプ」の区切りの行 */
+.print-sheet tr.p-help-sep td {
+  height: 4.5mm;
+  background: #e8e4f6;
+  color: #3f3577;
+  font-size: 7pt;
+  font-weight: 700;
+}
+
 @media print {
   @page {
     size: A4 landscape;
@@ -1605,149 +2925,18 @@ table.grid .pinned-last {
   }
 }
 
-/* ---------- ヘルプ（応援に来る人） ---------- */
-:root {
-  --help-bg: #ece8f7;
-  --help-text: #4b3f8a;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --help-bg: #2f2a45;
-    --help-text: #c9bff5;
+/* 動きを減らす設定の人には、アニメーションを出さない */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
-/* 名簿の名前の横の「ヘルプ」 */
-.help-badge {
-  display: inline-block;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--help-bg);
-  color: var(--help-text);
-  font-size: 0.7rem;
-  font-weight: 700;
-  vertical-align: middle;
-}
-
-/* シフト表の「ヘルプ」の区切りの行 */
-table.grid tr.help-sep td {
-  height: auto;
-  padding: 3px 6px;
-  background: var(--help-bg);
-  color: var(--help-text);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-/* 印刷・PDFの「ヘルプ」の区切りの行 */
-.print-sheet tr.p-help-sep td {
-  height: 4.5mm;
-  background: #e8e4f6;
-  color: #3f3577;
-  font-size: 7pt;
-  font-weight: 700;
-}
-
-/* ---------- 表を貼り付けて取りこむ画面 ---------- */
-.import-dialog textarea {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 0.8rem;
-  white-space: pre;
-}
-
-.import-preview {
-  margin-top: 10px;
-  font-size: 0.9rem;
-}
-
-.import-list {
-  margin: 6px 0;
-  padding-left: 1.2em;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.import-list li.import-error {
-  color: var(--danger, #c0392b);
-}
-
-.import-list li.import-new {
-  color: var(--help-text);
-  font-weight: 700;
-}
-
-.import-dialog {
-  width: min(640px, calc(100vw - 24px));
-}
-
-/* ---------- 日ごとの定員（希望の一覧の「定員人数の設定」） ---------- */
-.month-cap-paste {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.month-cap-paste input {
-  flex: 1;
-  min-width: 0;
-}
-
-.month-cap-paste button {
-  flex: 0 0 auto;
-}
-
-.month-cap {
-  gap: 4px;
-  margin-bottom: 8px;
-  max-width: 420px;
-}
-
-.month-cap .day {
-  aspect-ratio: auto;
-  min-height: 0;
-  padding: 2px 2px 4px;
-  gap: 2px;
-}
-
-.month-cap .day .num {
-  font-size: 0.75rem;
-}
-
-.month-cap .day input {
-  width: 100%;
-  max-width: 3em;
-  padding: 3px 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--card, var(--bg));
-  color: var(--text);
-  text-align: center;
-  font-size: 0.95rem;
-  -moz-appearance: textfield;
-}
-
-.month-cap .day input::-webkit-outer-spin-button,
-.month-cap .day input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.month-cap .day input::placeholder {
-  color: var(--muted);
-  opacity: 0.6;
-}
-
-/* いつもと違う人数を入れた日 */
-.month-cap .day.changed {
-  border-color: var(--accent);
-}
-
-/* 0（お店の休み）の日 */
-.month-cap .day.closed {
-  background: var(--closed-bg, #e5e5e5);
-}
-
-.month-cap .day.closed input {
-  color: var(--muted);
+/* ログインする前（中身がまだ出ていないとき）は、月の選択とタブバーを出さない */
+body:has(#content[hidden]) .tabbar,
+body:has(#content[hidden]) .period-pill {
+  display: none;
 }

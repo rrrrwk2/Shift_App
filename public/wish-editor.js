@@ -61,7 +61,7 @@ function openWishEditor(person, period, sub, onSaved, closedDates = new Set()) {
       ? `${formatUpdated(sub.updated_at)} に ${sub.entered_by} さんが代理入力した内容です。`
       : `${formatUpdated(sub.updated_at)} に本人が提出した内容です。`;
   }
-  wishEls.info.textContent = `${status}保存すると「代理入力：あなたの名前」として記録され、締切後でも反映されます。本人があとから提出し直した場合は、本人の内容に置きかわります。`;
+  wishEls.info.textContent = `${status}保存すると「代理入力」として記録されます（締切後でも保存できます）。本人があとから出し直したら、本人の内容に置きかわります。`;
 
   // 入力欄に今の内容を入れる（未提出なら空。時間は 17:00〜）
   wishEls.start.value = sub ? sub.default_start ?? "" : "17:00";
@@ -89,7 +89,9 @@ function openWishEditor(person, period, sub, onSaved, closedDates = new Set()) {
 // ---------------------------------------------------------
 function renderWishCalendar() {
   const period = wishTarget.period;
-  let html = WEEKDAYS.map((w, i) => `<div class="head${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${w}</div>`).join("");
+  let html = WEEKDAYS.map(
+    (w, i) => `<button type="button" class="head${i === 0 ? " sun" : i === 6 ? " sat" : ""}" data-weekday="${i}" aria-label="${w}曜日をまとめて○にする">${w}</button>`
+  ).join("");
   html += "<div></div>".repeat(firstWeekday(period));
   for (let day = 1; day <= daysInMonth(period); day++) {
     const date = toDate(period, day);
@@ -111,6 +113,24 @@ function renderWishCalendar() {
 }
 
 wishEls.calendar.addEventListener("click", (e) => {
+  const head = e.target.closest("[data-weekday]");
+  if (head) {
+    // その曜日がまだ全部○でなければ全部○に、全部○なら全部空欄にする
+    const { period, closedDates } = wishTarget;
+    const weekday = Number(head.dataset.weekday);
+    const targets = Array.from({ length: daysInMonth(period) }, (_, i) => toDate(period, i + 1)).filter(
+      (d) => weekdayOf(d) === weekday && !closedDates.has(d)
+    );
+    const allOk = targets.length > 0 && targets.every((d) => wishDays.get(d)?.status === "ok");
+    for (const d of targets) {
+      if (allOk) wishDays.delete(d);
+      else if (wishDays.has(d)) wishDays.get(d).status = "ok";
+      else wishDays.set(d, { status: "ok", start_time: "", end_time: "" });
+    }
+    renderWishCalendar();
+    renderWishDayList();
+    return;
+  }
   const cell = e.target.closest("button[data-date]");
   if (!cell) return;
   const date = cell.dataset.date;
@@ -164,26 +184,31 @@ async function onSaveWish() {
     note: wishEls.note.value.trim(),
     days: [...wishDays.keys()].sort().map((date) => ({ date, ...wishDays.get(date) })),
   };
-  wishEls.save.disabled = true;
-  try {
-    await adminApi("/api/admin/submission", { method: "POST", body });
-    wishEls.dialog.close();
-    await onSaved(`${person.name} さんの希望を代理入力しました`);
-  } catch (err) {
-    if (err instanceof AuthError || err.status === 403) {
+  await withBusy(wishEls.save, "保存しています…", async () => {
+    try {
+      await adminApi("/api/admin/submission", { method: "POST", body });
       wishEls.dialog.close();
-      handleAuthError(err);
-    } else {
-      wishEls.message.textContent = err.message;
+      await onSaved(`${person.name} さんの希望を代理入力しました`);
+    } catch (err) {
+      if (err instanceof AuthError || err.status === 403) {
+        wishEls.dialog.close();
+        handleAuthError(err);
+      } else {
+        wishEls.message.textContent = err.message;
+      }
     }
-  } finally {
-    wishEls.save.disabled = false;
-  }
+  });
 }
 
 async function onDeleteWish() {
   const { person, period, onSaved } = wishTarget;
-  if (!confirm(`${person.name} さんの ${formatPeriod(period)} の希望を削除して、未提出に戻します。よろしいですか？`)) return;
+  const ok = await showConfirm({
+    title: "希望を削除しますか？",
+    message: `${person.name} さんの${formatPeriod(period)}の希望を消して、まだ出していない状態に戻します。`,
+    ok: "削除",
+    danger: true,
+  });
+  if (!ok) return;
   wishEls.remove.disabled = true;
   try {
     await adminApi("/api/admin/submission/delete", { method: "POST", body: { staff_id: person.id, period } });

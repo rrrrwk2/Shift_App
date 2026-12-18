@@ -71,6 +71,10 @@ async function handleApi(request, env, url) {
   }
   // 月ごとの締切情報
   if (path === "/api/periods" && method === "GET") return listPeriods();
+  // 自分のシフトをスマホのカレンダーに入れるファイル（.ics）。
+  // LINEの外のブラウザで開くのでLINEの本人確認はできない。代わりに、本人だけに渡した
+  // 「15分だけ使える署名つきのURL」かどうかを確かめる（/api/me/calendar-link で作る）
+  if (path.startsWith("/api/calendar/") && method === "GET") return calendarFile(env, path);
 
   // ---- ここから先は、LINEでの本人確認が必要（スタッフも管理者も） ----
   if (!env.LINE_CHANNEL_ID) {
@@ -189,6 +193,9 @@ async function handleApi(request, env, url) {
     return addChangeRequest(env, me, await readJson(request));
   }
   if (path === "/api/schedule" && method === "GET") return getPublishedSchedule(env, url, me);
+  if (path === "/api/me/calendar-link" && method === "POST") {
+    return calendarLink(env, url, me, await readJson(request));
+  }
 
   return json({ error: "見つかりません" }, 404);
 }
@@ -520,9 +527,14 @@ function deadlineText(period) {
   return `${jst.getUTCMonth() + 1}月${jst.getUTCDate()}日 23:59`;
 }
 
-// 1か月分の締切情報をまとめる
+// 1か月分の締切情報をまとめる（deadline_at：画面で「あと◯日」を出すための締切の時刻）
 function periodInfo(period) {
-  return { period, deadline: deadlineText(period), open: !isClosed(period) };
+  return {
+    period,
+    deadline: deadlineText(period),
+    deadline_at: deadlineOf(period).toISOString(),
+    open: !isClosed(period),
+  };
 }
 
 // 選べる月（今月・来月・再来月）と、最初に選んでおく月を返す
@@ -1332,6 +1344,117 @@ async function getPublishedSchedule(env, url, me) {
     staff: data.staff,
     assignments: data.assignments,
   });
+}
+
+// =========================================================
+// 自分のシフトをスマホのカレンダーに入れる（.ics ファイル）
+//
+// ・画面の「カレンダーに追加」で、本人だけが使えるURLを作る（15分で使えなくなる）
+// ・そのURLをLINEの外のブラウザ（iPhoneならSafari）で開くと、カレンダーに追加する画面が出る
+// ・URLには、だれの・何月の分か・いつまで使えるかと、それを書きかえられないようにする署名が入る
+// =========================================================
+const CALENDAR_LINK_MINUTES = 15;
+
+// 署名に使う鍵。最初に使ったときにランダムに作って、settings に保存しておく
+async function calendarKey(env) {
+  const random = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('calendar_key', ?, datetime('now'))"
+  )
+    .bind(random)
+    .run();
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'calendar_key'").first();
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(row.value), { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+    "verify",
+  ]);
+}
+
+const toBase64Url = (bytes) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function calendarSignature(env, text) {
+  const sig = await crypto.subtle.sign("HMAC", await calendarKey(env), new TextEncoder().encode(text));
+  return toBase64Url(sig);
+}
+
+// 本人用のURLを作る
+async function calendarLink(env, url, me, body) {
+  const period = body?.period;
+  if (!isPeriod(period)) return json({ error: "月の指定が正しくありません" }, 400);
+  const exp = Math.floor(Date.now() / 1000) + CALENDAR_LINK_MINUTES * 60;
+  const payload = `${me.id}.${period}.${exp}`;
+  const sig = await calendarSignature(env, payload);
+  return json({ url: `${url.origin}/api/calendar/${payload}.${sig}.ics` });
+}
+
+// URLを確かめて、その人のその月のシフトを .ics の形で返す
+async function calendarFile(env, path) {
+  const m = path.match(/^\/api\/calendar\/(\d+)\.(\d{4}-\d{2})\.(\d+)\.([A-Za-z0-9_-]+)\.ics$/);
+  const notFound = () => new Response("このリンクは使えません。アプリからもう一度「カレンダーに追加」を押してください。", {
+    status: 404,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+  if (!m) return notFound();
+  const [, staffId, period, exp, sig] = m;
+  if (Number(exp) * 1000 < Date.now()) return notFound(); // 期限切れ
+  const expected = await calendarSignature(env, `${staffId}.${period}.${exp}`);
+  if (!safeEqual(expected, sig)) return notFound(); // 書きかえられたURL
+
+  const row = await env.DB.prepare(
+    "SELECT published_data FROM schedules WHERE period = ? AND published_at IS NOT NULL"
+  )
+    .bind(period)
+    .first();
+  const assignments = row ? JSON.parse(row.published_data).assignments.filter((a) => a.staff_id === Number(staffId)) : [];
+  return new Response(buildIcs(period, assignments), {
+    headers: {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": `inline; filename="shift-${period}.ics"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+// カレンダーのファイル（iCalendar形式）を作る。時間は日本時間
+//   時間が決まっていない日は終日、終わりがない日（ラストまで）は始まりの時刻だけの予定にする
+function buildIcs(period, assignments) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const ymd = (date) => date.replaceAll("-", "");
+  const hm = (time) => time.replace(":", "") + "00";
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Shift_App//JA",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:シフト ${formatPeriodJa(period)}`,
+    "BEGIN:VTIMEZONE",
+    "TZID:Asia/Tokyo",
+    "BEGIN:STANDARD",
+    "DTSTART:19700101T000000",
+    "TZOFFSETFROM:+0900",
+    "TZOFFSETTO:+0900",
+    "TZNAME:JST",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+  ];
+  for (const a of assignments) {
+    lines.push("BEGIN:VEVENT", `UID:shift-${a.staff_id}-${a.date}@shift-app`, `DTSTAMP:${stamp}`);
+    if (!a.start_time) {
+      // 時間が決まっていない日：終日の予定
+      const next = new Date(`${a.date}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      lines.push(`DTSTART;VALUE=DATE:${ymd(a.date)}`, `DTEND;VALUE=DATE:${ymd(next.toISOString().slice(0, 10))}`, "SUMMARY:シフト");
+    } else {
+      lines.push(`DTSTART;TZID=Asia/Tokyo:${ymd(a.date)}T${hm(a.start_time)}`);
+      if (a.end_time) lines.push(`DTEND;TZID=Asia/Tokyo:${ymd(a.date)}T${hm(a.end_time)}`);
+      lines.push(`SUMMARY:シフト ${a.start_time}〜${a.end_time || "ラスト"}`);
+    }
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
 }
 
 // =========================================================

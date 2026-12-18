@@ -11,13 +11,10 @@ const els = {
   content: $("content"),
   periodSelect: $("period-select"),
   status: $("status"),
-  reloadButton: $("reload-button"),
-  generateButton: $("generate-button"),
+  moreButton: $("more-button"),
   notifyCheck: $("notify-check"),
   publishButton: $("publish-button"),
-  printButton: $("print-button"),
-  pdfButton: $("pdf-button"),
-  wishPdfButton: $("wish-pdf-button"),
+  publishReason: $("publish-reason"),
   printSheet: $("print-sheet"),
   actionMessage: $("action-message"),
   grid: $("shift-grid"),
@@ -29,6 +26,8 @@ const els = {
   cellPref: $("cell-pref"),
   cellStart: $("cell-start"),
   cellEnd: $("cell-end"),
+  cellStartChips: $("cell-start-chips"),
+  cellEndChips: $("cell-end-chips"),
   cellSave: $("cell-save"),
   cellRemove: $("cell-remove"),
   cellCancel: $("cell-cancel"),
@@ -56,12 +55,9 @@ init();
 
 async function init() {
   els.periodSelect.addEventListener("change", load);
-  els.reloadButton.addEventListener("click", load);
-  els.generateButton.addEventListener("click", onGenerate);
+  els.moreButton.addEventListener("click", onMore);
   els.publishButton.addEventListener("click", onPublish);
-  els.printButton.addEventListener("click", onPrint);
-  els.pdfButton.addEventListener("click", onDownloadPdf);
-  els.wishPdfButton.addEventListener("click", onDownloadWishPdf);
+  closeOnBackdrop(els.noteDialog);
   // 表のマスをタップしたとき（マス1つ1つではなく、表全体で受け取る）
   els.grid.addEventListener("click", (e) => {
     const noteButton = e.target.closest("[data-note-staff]");
@@ -78,6 +74,10 @@ async function init() {
     if (cell) openCell(Number(cell.dataset.staff), cell.dataset.date);
   });
   els.cellSave.addEventListener("click", onSaveCell);
+  els.cellStartChips.addEventListener("click", (e) => onCellChip(e, els.cellStart));
+  els.cellEndChips.addEventListener("click", (e) => onCellChip(e, els.cellEnd));
+  els.cellStart.addEventListener("input", renderCellChips);
+  els.cellEnd.addEventListener("input", renderCellChips);
   els.noteClose.addEventListener("click", () => els.noteDialog.close());
   els.cellRemove.addEventListener("click", onRemoveCell);
   els.cellCancel.addEventListener("click", () => els.dialog.close());
@@ -162,72 +162,109 @@ function render() {
 function renderStatus() {
   const { schedule, shifts } = state;
   // 下書きは、マスを変えるたびに自動で保存されている（保存ボタンはいらない）
-  const by = schedule.updated_by ? ` ${schedule.updated_by}さん` : "";
+  const by = schedule.updated_by ? `・${schedule.updated_by}さん` : "";
   const draft = schedule.exists
-    ? `下書き：${shifts.size}コマ（自動保存済み・最終更新 ${formatUpdated(schedule.updated_at)}${by}）`
-    : "下書き：まだありません";
-  let pub = "公開：まだ";
+    ? `下書き ${shifts.size}コマ（自動保存 ${formatUpdated(schedule.updated_at)}${by}）`
+    : "下書きはまだありません";
+  let pub = '<span class="status-pill"><span class="dot"></span>まだ公開していません</span>';
   if (schedule.published_at) {
-    pub = `公開：${formatUpdated(schedule.published_at)}`;
-    if (schedule.changed_since_publish) pub += "（公開後に変更あり。もう一度公開するとスタッフに反映）";
+    pub = schedule.changed_since_publish
+      ? `<span class="status-pill changed"><span class="dot"></span>公開後に変更あり（${escapeHtml(formatUpdated(schedule.published_at))} 公開）</span>`
+      : `<span class="status-pill published"><span class="dot"></span>公開中（${escapeHtml(formatUpdated(schedule.published_at))}）</span>`;
   }
-  els.status.innerHTML = `<div>${escapeHtml(draft)}</div><div class="${
-    schedule.changed_since_publish ? "status-alert" : ""
-  }">${escapeHtml(pub)}</div>`;
+  els.status.innerHTML = `${pub}<span class="status-pill">${escapeHtml(draft)}</span>`;
 
-  els.generateButton.textContent = schedule.exists ? "希望から下書きを再作成" : "希望から下書きを作成";
-  els.publishButton.textContent = schedule.published_at ? "公開内容を更新する" : "公開する";
-  els.publishButton.disabled = shifts.size === 0 || (schedule.published_at && !schedule.changed_since_publish);
+  els.publishButton.textContent = schedule.published_at ? "公開内容を更新" : "公開する";
+  // 公開できないときは、その理由をボタンの下に書く
+  let reason = "";
+  if (shifts.size === 0) reason = "下書きが空なので公開できません。「その他…」から希望をもとに下書きを作るか、表を取りこんでください。";
+  else if (schedule.published_at && !schedule.changed_since_publish) reason = "公開した内容から変わっていないので、公開し直す必要はありません。";
+  els.publishButton.disabled = Boolean(reason);
+  els.publishReason.textContent = reason;
+  els.publishReason.hidden = !reason;
+}
+
+// 「その他…」：めったに使わない操作は、下から出るメニューにまとめる
+async function onMore() {
+  if (!state) return;
+  const choice = await showActionSheet({
+    title: formatPeriod(state.period),
+    items: [
+      { label: state.schedule.exists ? "希望から下書きを作り直す" : "希望から下書きを作る", value: "generate", danger: state.schedule.exists },
+      { label: "表を貼り付けて取りこむ", value: "import" },
+      { label: "シフトをPDFで保存", value: "pdf", disabled: state.shifts.size === 0 },
+      { label: "シフトを印刷", value: "print", disabled: state.shifts.size === 0 },
+      { label: "希望をPDFで保存", value: "wish-pdf" },
+    ],
+  });
+  if (choice === "generate") onGenerate();
+  if (choice === "import") openImportDialog();
+  if (choice === "pdf") onDownloadPdf();
+  if (choice === "print") onPrint();
+  if (choice === "wish-pdf") onDownloadWishPdf();
 }
 
 async function onGenerate() {
   const period = state.period;
   const again = state.schedule.exists;
-  if (
-    again &&
-    !confirm("今の下書きを消して、希望の○から作り直します。手で直したところも消えます。よろしいですか？")
-  ) {
-    return;
-  }
-  els.generateButton.disabled = true;
-  try {
-    const res = await adminApi("/api/admin/schedule/generate", {
-      method: "POST",
-      body: { period, overwrite: again },
+  if (again) {
+    const ok = await showConfirm({
+      title: "下書きを作り直しますか？",
+      message: "今の下書きを消して、希望の○から作り直します。手で直したところも消えます。",
+      ok: "作り直す",
+      danger: true,
     });
-    await load();
-    setMessage(`希望の○から下書きを作りました（${res.count}コマ）`, "success");
-  } catch (err) {
-    handleError(err);
-  } finally {
-    els.generateButton.disabled = false;
+    if (!ok) return;
   }
+  await withBusy(els.moreButton, "作っています…", async () => {
+    try {
+      const res = await adminApi("/api/admin/schedule/generate", {
+        method: "POST",
+        body: { period, overwrite: again },
+      });
+      await load();
+      setMessage(`希望の○から下書きを作りました（${res.count}コマ）`, "success");
+    } catch (err) {
+      handleError(err);
+    }
+  });
 }
 
 async function onPublish() {
   const notify = els.notifyCheck.checked;
-  const what = state.schedule.published_at ? "公開内容を今の下書きで更新" : "このシフトを公開";
-  if (!confirm(`${formatPeriod(state.period)}の${what}します。${notify ? "LINEでみんなに知らせます。" : ""}よろしいですか？`)) {
-    return;
-  }
-  els.publishButton.disabled = true;
-  try {
-    const res = await adminApi("/api/admin/schedule/publish", {
-      method: "POST",
-      body: { period: state.period, notify },
-    });
-    await load();
-    setMessage(
-      `${res.updated ? "公開内容を更新しました" : "公開しました"}${res.notified ? `（LINEで${res.notified}人に知らせました）` : ""}`,
-      "success"
-    );
-  } catch (err) {
-    handleError(err);
-    renderStatus();
-  }
+  const update = Boolean(state.schedule.published_at);
+  const ok = await showConfirm({
+    title: update ? "公開内容を更新しますか？" : "シフトを公開しますか？",
+    message: `${formatPeriod(state.period)}のシフトがスタッフに見えるようになります。${notify ? "LINEでみんなに知らせます。" : ""}`,
+    ok: update ? "更新する" : "公開する",
+  });
+  if (!ok) return;
+  await withBusy(els.publishButton, "公開しています…", async () => {
+    try {
+      const res = await adminApi("/api/admin/schedule/publish", {
+        method: "POST",
+        body: { period: state.period, notify },
+      });
+      await load();
+      setMessage(
+        `${res.updated ? "公開内容を更新しました" : "公開しました"}${res.notified ? `（LINEで${res.notified}人に知らせました）` : ""}`,
+        "success"
+      );
+    } catch (err) {
+      handleError(err);
+    }
+  });
+  renderStatus();
 }
 
+// お知らせ：できたことは上に出して消えるお知らせ（トースト）、エラーはボタンの下にも残す
 function setMessage(text, type = "") {
+  if (type === "success") {
+    showToast(text);
+    text = "";
+  } else if (type === "error" && text) {
+    showToast(text, "error");
+  }
   els.actionMessage.textContent = text;
   els.actionMessage.className = "message" + (type ? ` ${type}` : "");
 }
@@ -361,67 +398,51 @@ function renderGrid() {
 // ---------------------------------------------------------
 function renderIssues(dates, judged) {
   const { staff, prefs, shifts, subs } = state;
-  const lines = [];
-
-  for (const d of dates) {
-    if (!judged[d].items.length) continue;
-    lines.push(
-      `<li><span class="issue-date">${formatDate(d)}${isHoliday(d) ? "祝" : ""}</span>${judged[d].items
-        .map((i) => `<span class="issue-chip ${i.level}">${escapeHtml(i.text)}</span>`)
-        .join("")}</li>`
-    );
+  // 下書きが空のうちは、全部の日が「足りない」になるだけなので出さない
+  if (shifts.size === 0) {
+    els.issuesCard.hidden = true;
+    return;
   }
+  const outsideLines = [];
+  const closedLines = [];
+  const weekLines = [];
+  let weekLevel = "warn";
 
   for (const person of staff) {
     if (isFreeHelp(person)) continue; // 希望を出していないヘルプの人は、ここには出さない
     // 希望が出ていない日に入っている
     const outside = dates.filter((d) => shifts.has(keyOf(person.id, d)) && !prefs.has(keyOf(person.id, d)));
-    if (outside.length) {
-      lines.push(
-        `<li><span class="issue-date">${escapeHtml(person.name)}</span><span class="issue-chip ng">希望が出ていない日：${outside
-          .map(formatDate)
-          .join("、")}</span></li>`
-      );
-    }
+    if (outside.length) outsideLines.push({ who: person.name, text: outside.map(formatDate).join("、") });
 
     // 定休日に入っている（あとから定休日にした日など）
     const onClosed = dates.filter((d) => judged[d].closed && shifts.has(keyOf(person.id, d)));
-    if (onClosed.length) {
-      lines.push(
-        `<li><span class="issue-date">${escapeHtml(person.name)}</span><span class="issue-chip ng">定休日に入っている：${onClosed
-          .map(formatDate)
-          .join("、")}</span></li>`
-      );
-    }
+    if (onClosed.length) closedLines.push({ who: person.name, text: onClosed.map(formatDate).join("、") });
 
     // 週の日数（月曜〜日曜で数える）。1日ずれているだけなら黄色、2日以上なら赤
     const sub = subs.get(person.id);
     if (!sub || (sub.min_days_per_week == null && sub.max_days_per_week == null)) continue;
-    const chip = (gap) => (gap === 1 ? "warn" : "ng");
     for (const week of weeksOf(dates)) {
       const n = week.days.filter((d) => shifts.has(keyOf(person.id, d))).length;
       const label = `${formatDate(week.days[0])}〜${formatDate(week.days[week.days.length - 1])}`;
       if (sub.max_days_per_week != null && n > sub.max_days_per_week) {
-        lines.push(
-          `<li><span class="issue-date">${escapeHtml(person.name)}</span><span class="issue-chip ${chip(
-            n - sub.max_days_per_week
-          )}">${label} ${n}日（希望は週${sub.max_days_per_week}日まで）</span></li>`
-        );
+        if (n - sub.max_days_per_week > 1) weekLevel = "ng";
+        weekLines.push({ who: person.name, text: `${label} ${n}日（希望は週${sub.max_days_per_week}日まで）` });
       }
       // 月の始まりと終わりの、途中で切れている週は「少なすぎ」は見ない
       if (week.full && sub.min_days_per_week != null && n < sub.min_days_per_week) {
-        lines.push(
-          `<li><span class="issue-date">${escapeHtml(person.name)}</span><span class="issue-chip ${chip(
-            sub.min_days_per_week - n
-          )}">${label} ${n}日（希望は週${sub.min_days_per_week}日以上）</span></li>`
-        );
+        if (sub.min_days_per_week - n > 1) weekLevel = "ng";
+        weekLines.push({ who: person.name, text: `${label} ${n}日（希望は週${sub.min_days_per_week}日以上）` });
       }
     }
   }
 
-  els.issuesCard.hidden = lines.length === 0;
-  els.issuesTitle.textContent = `調整が必要なところ（${lines.length}件）`;
-  els.issuesList.innerHTML = lines.join("");
+  const { html, count } = issueGroupsHtml(dates, judged, [
+    { title: "希望が出ていない日に入れた", level: "ng", lines: outsideLines },
+    { title: "お店の休みの日に入っている", level: "ng", lines: closedLines },
+    { title: "週の日数が希望と合わない", level: weekLevel, lines: weekLines },
+  ]);
+  els.issuesCard.hidden = count === 0;
+  els.issuesList.innerHTML = html;
 }
 
 // 月の日付を、月曜はじまりの週ごとに分ける（full: 7日そろっている週か）
@@ -501,7 +522,7 @@ function onDownloadPdf() {
   if (!state) return;
   setMessage("");
   return withPdfButton(
-    els.pdfButton,
+    els.moreButton,
     async () => {
       renderPrintSheet();
       await downloadSheetPdf(els.printSheet, `シフト表_${formatPeriod(state.period)}.pdf`);
@@ -515,7 +536,7 @@ function onDownloadWishPdf() {
   if (!state) return;
   setMessage("");
   return withPdfButton(
-    els.wishPdfButton,
+    els.moreButton,
     async () => {
       const { period, staff, subs, rules } = state;
       renderWishSheet(els.printSheet, { period, staff, subs, rules });
@@ -629,6 +650,7 @@ function openCell(staffId, date) {
 
   els.cellStart.value = shift?.start_time ?? pref?.start_time ?? sub?.default_start ?? "";
   els.cellEnd.value = shift?.end_time ?? pref?.end_time ?? sub?.default_end ?? "";
+  renderCellChips();
   els.cellSave.textContent = shift ? "時間を変える" : "入れる";
   els.cellRemove.hidden = !shift;
   els.cellMessage.textContent = "";
@@ -638,6 +660,24 @@ function openCell(staffId, date) {
   els.cellSave.hidden = closedDay;
   if (closedDay) els.cellMessage.textContent = "この日は定休日です。";
   els.dialog.showModal();
+}
+
+// マスの時間をすぐ選べるボタン（押すと下の時刻の欄に入る）
+const CELL_STARTS = ["16:00", "17:00", "18:00", "19:00"];
+const CELL_ENDS = ["", "22:00"]; // "" はラストまで
+
+function renderCellChips() {
+  const chips = (list, value, label) =>
+    list.map((t) => `<button type="button" class="chip" data-time="${t}" aria-pressed="${value === t}">${label(t)}</button>`).join("");
+  els.cellStartChips.innerHTML = chips(CELL_STARTS, els.cellStart.value, (t) => t);
+  els.cellEndChips.innerHTML = chips(CELL_ENDS, els.cellEnd.value, (t) => (t ? t : "ラストまで"));
+}
+
+function onCellChip(e, input) {
+  const chip = e.target.closest("[data-time]");
+  if (!chip) return;
+  input.value = chip.dataset.time;
+  renderCellChips();
 }
 
 async function onSaveCell() {
@@ -657,19 +697,21 @@ async function onRemoveCell() {
 }
 
 async function saveCell(path, body) {
-  els.cellSave.disabled = els.cellRemove.disabled = true;
-  try {
-    await adminApi(path, { method: "POST", body });
-    els.dialog.close();
-    await load();
-  } catch (err) {
-    if (err instanceof AuthError) {
+  const button = path.endsWith("/unassign") ? els.cellRemove : els.cellSave;
+  els.cellRemove.disabled = els.cellSave.disabled = true;
+  await withBusy(button, "", async () => {
+    try {
+      await adminApi(path, { method: "POST", body });
       els.dialog.close();
-      handleError(err);
-    } else {
-      els.cellMessage.textContent = err.message;
+      await load();
+    } catch (err) {
+      if (err instanceof AuthError) {
+        els.dialog.close();
+        handleError(err);
+      } else {
+        els.cellMessage.textContent = err.message;
+      }
     }
-  } finally {
-    els.cellSave.disabled = els.cellRemove.disabled = false;
-  }
+  });
+  els.cellRemove.disabled = els.cellSave.disabled = false;
 }

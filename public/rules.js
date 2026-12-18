@@ -25,7 +25,8 @@ function weeklyText(sub) {
 //            "good" … 条件どおり（うすい緑）
 //            "warn" … 惜しい：あと1人足りない・1人多い、または△の人も入れば足りる（黄色）
 //            "ng"   … 2人以上足りない・多い（赤）
-//   items:   問題がある項目（warn・ng）だけ { key, label, level, text } の形で入る
+//   items:   問題がある項目（warn・ng）だけ { key, label, level, text, over, short } の形で入る
+//            over: 多すぎるとき true（足りないときは false）、short: 「0/4人」のような短い書き方
 //   level:   その日全体の判定（いちばん悪い項目。ng → warn → good）
 //   targets: 項目ごとの目標人数（表の下に「3/5」のように出すため）
 //   special: その日だけの設定（date_overrides）があるか
@@ -91,9 +92,9 @@ function judgeDay(date, count, rules) {
   }
 
   // 項目の判定を記録する（問題があるものは items にも入れる）
-  const add = (key, label, level, text = "") => {
+  const add = (key, label, level, text = "", over = false, short = "") => {
     result.checks[key] = level;
-    if (level !== "good") result.items.push({ key, label, level, text });
+    if (level !== "good") result.items.push({ key, label, level, text, over, short });
   };
 
   // 足りているかを調べる
@@ -105,7 +106,7 @@ function judgeDay(date, count, rules) {
     const short = need - ok;
     const coveredByMaybe = ok + count.maybe[counter][date] >= need;
     const level = short === 1 || coveredByMaybe ? "warn" : "ng";
-    add(key, label, level, `${label} ${ok}/${need}人（${coveredByMaybe ? "△を入れれば足りる" : `あと${short}人`}）`);
+    add(key, label, level, `${label} ${ok}/${need}人（${coveredByMaybe ? "△を入れれば足りる" : `あと${short}人`}）`, false, `${ok}/${need}人`);
   };
 
   // 定員：少なすぎと多すぎ（1人多いだけなら warn、2人以上多いなら ng）
@@ -115,7 +116,7 @@ function judgeDay(date, count, rules) {
     if (ok > cap) {
       result.targets.capacity = cap;
       const over = ok - cap;
-      add("capacity", "定員", over === 1 ? "warn" : "ng", `定員 ${ok}/${cap}人（${over}人多い）`);
+      add("capacity", "定員", over === 1 ? "warn" : "ng", `定員 ${ok}/${cap}人（${over}人多い）`, true, `${ok}/${cap}人`);
     } else {
       checkMin("capacity", "定員", "all", cap);
     }
@@ -131,4 +132,60 @@ function judgeDay(date, count, rules) {
   const levels = Object.values(result.checks);
   result.level = levels.includes("ng") ? "ng" : levels.includes("warn") ? "warn" : levels.length ? "good" : "";
   return result;
+}
+
+// ---------------------------------------------------------
+// 調整が必要な日を、原因ごとにまとめて表示する（希望の一覧・シフト作成で共通）
+//   「ベテランが足りない日（28日）」のように1行にまとめ、押すと日付が並ぶ
+//   extra: 日付ではないもの（人ごとの問題など） [{ title, level, lines: [{ who, text }] }]
+//   返す値：{ html, count }（count はまとめた行の数）
+// ---------------------------------------------------------
+const ISSUE_TITLES = {
+  capacity: ["定員より少ない日", "定員より多い日"],
+  male: ["男性が足りない日"],
+  female: ["女性が足りない日"],
+  veteran: ["ベテランが足りない日"],
+};
+
+function issueGroupsHtml(dates, judged, extra = []) {
+  const groups = new Map();
+  for (const d of dates) {
+    for (const item of judged[d].items) {
+      const id = `${item.key}:${item.over ? "over" : "short"}`;
+      if (!groups.has(id)) {
+        const titles = ISSUE_TITLES[item.key] ?? [item.label];
+        groups.set(id, { title: item.over ? titles[1] ?? titles[0] : titles[0], level: "warn", days: [] });
+      }
+      const g = groups.get(id);
+      if (item.level === "ng") g.level = "ng";
+      g.days.push({ date: d, level: item.level, short: item.short, text: item.text });
+    }
+  }
+  const dayLabel = (d) => `${formatDate(d)}${isHoliday(d) ? "祝" : ""}`;
+  let html = "";
+  for (const g of groups.values()) {
+    // 下の小さい文字：最初の何日かだけ
+    const preview = g.days.slice(0, 4).map((x) => dayLabel(x.date)).join("、") + (g.days.length > 4 ? " …" : "");
+    html += `<details class="issue-group">
+      <summary><span class="dot ${g.level}"></span><span class="row-main">${escapeHtml(g.title)}<span class="row-sub">${escapeHtml(
+        preview
+      )}</span></span><span class="row-value">${g.days.length}日</span></summary>
+      <div class="issue-days">${g.days
+        .map((x) => `<span class="issue-chip ${x.level}" title="${escapeHtml(x.text)}">${dayLabel(x.date)} ${escapeHtml(x.short)}</span>`)
+        .join("")}</div>
+    </details>`;
+  }
+  for (const g of extra) {
+    if (!g.lines.length) continue;
+    const preview = g.lines.slice(0, 3).map((l) => l.who).join("、") + (g.lines.length > 3 ? " …" : "");
+    html += `<details class="issue-group">
+      <summary><span class="dot ${g.level}"></span><span class="row-main">${escapeHtml(g.title)}<span class="row-sub">${escapeHtml(
+        preview
+      )}</span></span><span class="row-value">${g.lines.length}件</span></summary>
+      <ul class="issue-lines">${g.lines
+        .map((l) => `<li><span class="issue-who">${escapeHtml(l.who)}</span>${escapeHtml(l.text)}</li>`)
+        .join("")}</ul>
+    </details>`;
+  }
+  return { html, count: groups.size + extra.filter((g) => g.lines.length).length };
 }

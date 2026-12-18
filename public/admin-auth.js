@@ -35,7 +35,7 @@ async function adminLogin(onReady) {
     if (!liff.isLoggedIn()) {
       showAuth(`
         <h2>ログイン</h2>
-        <p class="hint">この画面は、登録された管理者だけが使えます。LINEでログインしてください。</p>
+        <p class="hint">登録された管理者だけが使えます。</p>
         <button id="login-button" type="button" class="primary">LINEでログイン</button>`);
       document.getElementById("login-button").addEventListener("click", () =>
         liff.login({ redirectUri: location.href })
@@ -65,20 +65,18 @@ function showRegister(me, onReady) {
   showAuth(`
     <h2>${first ? "最初の管理者の登録" : "管理者の登録"}</h2>
     <p class="hint">
-      LINE「${escapeHtml(me.line_name || "")}」でログインしています。この画面は登録された管理者だけが使えます。
+      LINE「${escapeHtml(me.line_name || "")}」でログインしています。
       ${
         first
-          ? "まだ管理者が1人もいないので、Cloudflareに設定した管理用の合言葉を入れると、あなたが最初の管理者になります。"
-          : "管理者から受け取った「管理者の招待コード」を入れてください。"
+          ? "まだ管理者がいないので、Cloudflareに設定した管理用の合言葉を入れると、あなたが最初の管理者になります。"
+          : "管理者から受け取った招待コードを入れてください。"
       }
     </p>
-    <div class="row">
-      <input id="register-input" type="${first ? "password" : "text"}" autocomplete="off"
-             placeholder="${first ? "管理用の合言葉" : "例：K7P2-QX9M"}" />
-      <button id="register-button" type="button" style="flex: 0 0 auto">登録</button>
-    </div>
+    <input id="register-input" type="${first ? "password" : "text"}" autocomplete="off"
+           placeholder="${first ? "管理用の合言葉" : "K7P2-QX9M"}" />
+    <button id="register-button" type="button" class="primary" style="margin-top: 12px">登録する</button>
     <div id="register-message" class="message error"></div>
-    <button id="logout-inline" type="button" class="secondary">別のLINEアカウントでログインし直す</button>`);
+    <button id="logout-inline" type="button" class="plain" style="width: 100%">別のLINEアカウントでログインし直す</button>`);
 
   const input = document.getElementById("register-input");
   const message = document.getElementById("register-message");
@@ -107,8 +105,8 @@ function showRegister(me, onReady) {
 // 右上の「ログイン中の人」と「ログアウト」
 function renderUserBar(name) {
   if (!authEls.userBar) return;
-  authEls.userBar.innerHTML = `<span>${escapeHtml(name || "")} さんでログイン中</span>
-    <button id="logout-button" type="button">ログアウト</button>`;
+  authEls.userBar.innerHTML = `<span>LINE「${escapeHtml(name || "")}」でログイン中</span>
+    <button id="logout-button" type="button" class="plain danger">ログアウト</button>`;
   document.getElementById("logout-button").addEventListener("click", adminLogout);
 }
 

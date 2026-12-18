@@ -212,3 +212,157 @@ function holidaysOf(year) {
 function toYmd(d) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
+
+// =========================================================
+// 画面の共通部品（iPhoneのアプリに近い動き）
+//   showToast   … 上からスッと出て消えるお知らせ
+//   showConfirm … 確認のダイアログ（ブラウザの confirm() の代わり。LINEの中でもアプリらしく見える）
+//   showActionSheet … 下から出るメニュー
+//   withBusy    … ボタンを押したら「保存中…」にして、終わるまで二度押しできないようにする
+// =========================================================
+
+// お知らせを上に2.6秒だけ出す（type: "success" | "error"）
+function showToast(text, type = "success") {
+  let toast = document.getElementById("app-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "app-toast";
+    toast.className = "toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.append(toast);
+  }
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<span class="toast-icon" aria-hidden="true">${type === "error" ? "!" : "✓"}</span><span></span>`;
+  toast.lastElementChild.textContent = text;
+  // 一度消してから出し直す（続けて出したときも、もう一度動くように）
+  toast.classList.remove("show");
+  void toast.offsetWidth;
+  toast.classList.add("show");
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.remove("show"), type === "error" ? 4000 : 2600);
+}
+
+// 確認のダイアログ。押したボタンで true / false を返す
+//   title   : 太字の1行
+//   message : その下の説明（なくてもよい）
+//   ok      : 決めるボタンの文字（例：「公開する」）
+//   danger  : true なら決めるボタンを赤くする（消す・外すなど）
+//   input   : { placeholder } を渡すと入力欄を出し、入れた文字を返す（やめたら null）
+function showConfirm({ title, message = "", ok = "OK", cancel = "キャンセル", danger = false, input = null }) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "ios-alert";
+    dialog.innerHTML = `
+      <div class="alert-body">
+        <h2></h2>
+        <p></p>
+        ${input ? '<input type="text" autocomplete="off" />' : ""}
+      </div>
+      <div class="alert-buttons">
+        <button type="button" data-answer="no"></button>
+        <button type="button" data-answer="yes" class="${danger ? "destructive" : "default"}"></button>
+      </div>`;
+    dialog.querySelector("h2").textContent = title;
+    dialog.querySelector("p").textContent = message;
+    dialog.querySelector("p").hidden = !message;
+    dialog.querySelector('[data-answer="no"]').textContent = cancel;
+    dialog.querySelector('[data-answer="yes"]').textContent = ok;
+    const field = dialog.querySelector("input");
+    if (field) field.placeholder = input.placeholder ?? "";
+
+    let answer = null;
+    dialog.addEventListener("click", (e) => {
+      const button = e.target.closest("[data-answer]");
+      if (!button) return;
+      answer = button.dataset.answer === "yes";
+      dialog.close();
+    });
+    field?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        answer = true;
+        dialog.close();
+      }
+    });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (input) resolve(answer ? field.value : null);
+      else resolve(answer === true);
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    (field ?? dialog.querySelector('[data-answer="no"]')).focus();
+  });
+}
+
+// 下から出るメニュー。選んだ項目の value を返す（キャンセルなら null）
+//   items: [{ label, value, danger, disabled }]
+function showActionSheet({ title = "", items }) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "action-sheet";
+    const group = document.createElement("div");
+    group.className = "sheet-group";
+    if (title) {
+      const head = document.createElement("div");
+      head.className = "sheet-title";
+      head.textContent = title;
+      group.append(head);
+    }
+    let answer = null;
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = item.label;
+      button.disabled = Boolean(item.disabled);
+      if (item.danger) button.className = "destructive";
+      button.addEventListener("click", () => {
+        answer = item.value;
+        dialog.close();
+      });
+      group.append(button);
+    }
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "sheet-cancel";
+    cancel.textContent = "キャンセル";
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.append(group, cancel);
+    // まわりの暗いところを押しても閉じる
+    closeOnBackdrop(dialog);
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(answer);
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+// ボタンを押してから終わるまで、ボタンを「保存中…」にして押せなくする
+//   label: 待っているあいだの文字（省略すると元の文字のまま、回る印だけ出す）
+async function withBusy(button, label, work) {
+  if (!button || button.classList.contains("busy")) return;
+  const original = button.textContent;
+  button.classList.add("busy");
+  button.disabled = true;
+  if (label) button.textContent = label;
+  try {
+    return await work();
+  } finally {
+    button.classList.remove("busy");
+    button.disabled = false;
+    if (label) button.textContent = original;
+  }
+}
+
+// 下から出る画面（dialog）の、まわりの暗いところを押したら閉じる
+//   （dialog の余白を押したときも target は dialog になるので、押した場所が枠の外かで決める）
+function closeOnBackdrop(dialog) {
+  dialog.addEventListener("click", (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (outside) dialog.close();
+  });
+}

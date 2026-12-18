@@ -10,7 +10,6 @@
 // =========================================================
 
 const importEls = {
-  open: document.getElementById("import-button"),
   dialog: document.getElementById("import-dialog"),
   text: document.getElementById("import-text"),
   read: document.getElementById("import-read"),
@@ -22,7 +21,8 @@ const importEls = {
 
 let importPlan = null; // 読み取った結果（置きかえるときに使う）
 
-importEls.open.addEventListener("click", () => {
+// 「その他…」のメニューの「表を貼り付けて取りこむ」から開く（shift.js）
+function openImportDialog() {
   if (!state) return;
   importEls.text.value = "";
   importEls.preview.innerHTML = "";
@@ -30,7 +30,7 @@ importEls.open.addEventListener("click", () => {
   importEls.apply.disabled = true;
   importPlan = null;
   importEls.dialog.showModal();
-});
+}
 importEls.cancel.addEventListener("click", () => importEls.dialog.close());
 importEls.read.addEventListener("click", onReadImport);
 importEls.text.addEventListener("input", () => {
@@ -267,8 +267,15 @@ function onReadImport() {
 async function onApplyImport() {
   if (!importPlan) return;
   const { period } = state;
-  if (!confirm(`${formatPeriod(period)}の下書きを、読み取った表の内容に置きかえます。今の下書きは消えます。よろしいですか？`)) return;
+  const ok = await showConfirm({
+    title: "下書きを置きかえますか？",
+    message: `${formatPeriod(period)}の下書きを、読み取った表の内容に置きかえます。今の下書きは消えます。`,
+    ok: "置きかえる",
+    danger: true,
+  });
+  if (!ok) return;
   importEls.apply.disabled = true;
+  importEls.apply.classList.add("busy");
   try {
     const res = await adminApi("/api/admin/schedule/import", {
       method: "POST",
@@ -293,5 +300,7 @@ async function onApplyImport() {
       importEls.message.textContent = err.message;
       importEls.apply.disabled = false;
     }
+  } finally {
+    importEls.apply.classList.remove("busy");
   }
 }
